@@ -5,26 +5,26 @@
  * task), because the phone may start the app in the background only to run it.
  *
  * Android runs it with WorkManager; the phone decides the exact time and may
- * delay it a lot in battery-saving mode — which is exactly what the watchdog
+ * delay it a lot in battery-saving mode — which is exactly what the wake-up calls
  * in `healthCheck.ts` detects.
  *
  * @module features/health/healthTask
  * @category Feature: Health
  */
-import * as BackgroundTask from 'expo-background-task';
-import * as TaskManager from 'expo-task-manager';
+import * as BackgroundTask from "expo-background-task";
+import * as TaskManager from "expo-task-manager";
 
-import { IS_EXPO_GO } from '@/utils/runtime';
+import { IS_EXPO_GO } from "@/utils/runtime";
 
-import { runHealthCheck } from './healthCheck';
-import { HEALTH_CONFIG } from './healthConfig';
+import { runHealthCheck } from "./healthCheck";
+import { HEALTH_CONFIG } from "./healthConfig";
 
 TaskManager.defineTask(HEALTH_CONFIG.taskName, async () => {
   try {
-    await runHealthCheck('background-check');
+    await runHealthCheck("background-check");
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch (error) {
-    console.warn('[health-task] failed', error);
+    console.warn("[health-task] failed", error);
     return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });
@@ -33,5 +33,7 @@ TaskManager.defineTask(HEALTH_CONFIG.taskName, async () => {
 export async function registerHealthTask(): Promise<void> {
   if (IS_EXPO_GO) return;
   if (await TaskManager.isTaskRegisteredAsync(HEALTH_CONFIG.taskName)) return;
-  await BackgroundTask.registerTaskAsync(HEALTH_CONFIG.taskName, { minimumInterval: HEALTH_CONFIG.checkIntervalMinutes });
+  await BackgroundTask.registerTaskAsync(HEALTH_CONFIG.taskName, {
+    minimumInterval: HEALTH_CONFIG.checkIntervalMinutes,
+  });
 }

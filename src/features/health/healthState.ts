@@ -5,31 +5,36 @@
  * @module features/health/healthState
  * @category Feature: Health
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const STORAGE_KEY = 'geonote:health:v1';
+const STORAGE_KEY = "geonote:health:v1";
 
 /** What can be wrong. `error` = reminders will not pop up, `warning` = they may be late. */
 export type HealthProblemId =
-  | 'location-off'
-  | 'no-location'
-  | 'no-background'
-  | 'no-notifications'
-  | 'tracking-stopped'
-  | 'reliable-stopped'
-  | 'background-restricted'
-  | 'battery-optimized'
-  | 'power-saver'
-  | 'was-asleep'
-  | 'caught-late';
+  | "location-off"
+  | "no-location"
+  | "no-background"
+  | "no-notifications"
+  | "tracking-stopped"
+  | "reliable-stopped"
+  | "background-restricted"
+  | "battery-optimized"
+  | "power-saver"
+  | "was-asleep"
+  | "caught-late"
+  | "unused-apps"
+  | "autostart";
+
+/** Setup steps Android cannot report, confirmed by the user once (see Keep awake). */
+export type ConfirmedStep = "unused-apps" | "autostart";
 
 export interface HealthProblem {
   id: HealthProblemId;
-  severity: 'error' | 'warning';
+  severity: "error" | "warning";
 }
 
 /** Where a sign of life came from. */
-export type AliveSource = 'app' | 'background-check' | 'zone-event';
+export type AliveSource = "app" | "background-check" | "zone-event";
 
 /** Result of the last check. */
 export interface HealthReport {
@@ -64,6 +69,8 @@ export interface HealthState {
   lateCatches: LateCatch[];
   /** When each problem was last announced by a notification. */
   notifiedAt: Partial<Record<HealthProblemId, string>>;
+  /** Setup steps the user did in the phone settings. */
+  confirmedSteps: ConfirmedStep[];
 }
 
 const EMPTY: HealthState = {
@@ -74,19 +81,24 @@ const EMPTY: HealthState = {
   lastGap: null,
   lateCatches: [],
   notifiedAt: {},
+  confirmedSteps: [],
 };
 
 export async function readHealthState(): Promise<HealthState> {
   try {
     const json = await AsyncStorage.getItem(STORAGE_KEY);
-    return json ? { ...EMPTY, ...(JSON.parse(json) as Partial<HealthState>) } : { ...EMPTY };
+    return json
+      ? { ...EMPTY, ...(JSON.parse(json) as Partial<HealthState>) }
+      : { ...EMPTY };
   } catch {
     return { ...EMPTY };
   }
 }
 
 /** Reads, changes and saves the state; tells listeners. Returns the new state. */
-export async function updateHealthState(change: (state: HealthState) => HealthState): Promise<HealthState> {
+export async function updateHealthState(
+  change: (state: HealthState) => HealthState,
+): Promise<HealthState> {
   const next = change(await readHealthState());
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   listeners.forEach((listener) => listener(next));
@@ -98,7 +110,9 @@ export async function updateHealthState(change: (state: HealthState) => HealthSt
 const listeners = new Set<(state: HealthState) => void>();
 
 /** Calls `listener` whenever the health state is saved. Returns the unsubscribe function. */
-export function subscribeHealth(listener: (state: HealthState) => void): () => void {
+export function subscribeHealth(
+  listener: (state: HealthState) => void,
+): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

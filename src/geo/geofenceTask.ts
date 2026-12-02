@@ -37,7 +37,7 @@ TaskManager.defineTask<GeofenceEventData>(GEOFENCE_TASK, async ({ data, error })
 
   const entered = data.eventType === Location.GeofencingEventType.Enter;
 
-  // Any event from the system = the app is alive (moves the watchdog, see features/health).
+  // Any event from the system = the app is alive (moves the wake-up calls, see features/health).
   void markZoneEventAlive().catch(() => undefined);
 
   try {

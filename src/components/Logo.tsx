@@ -1,5 +1,5 @@
 /**
- * The app logo: a small champagne mark (a ring around a point — a zone) and
+ * The app logo: a small mark (a ring around a point — a zone) and
  * the serif wordmark "GeoNotice".
  *
  * ### Replacing it with your own logo file

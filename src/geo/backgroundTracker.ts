@@ -108,7 +108,7 @@ export async function startTracker(activeZones: Zone[], language: Language): Pro
     foregroundService: {
       notificationTitle: t.title,
       notificationBody: t.body(activeZones.length),
-      notificationColor: '#3370EA',
+      notificationColor: '#111113',
       // Keep watching after the app is swiped away from recent apps.
       killServiceOnDestroy: false,
     },

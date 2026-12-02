@@ -14,7 +14,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
-import { AppText, Button, Card, Divider, IconTile, Pill, SwitchRow, type IconName } from '@/components/ui';
+import { AppText, Button, Card, IconTile, Pill, type IconName } from '@/components/ui';
 import { trackerProfile } from '@/geo/backgroundTracker';
 import { openAppSettings } from '@/geo/permissions';
 import { useT } from '@/i18n/useT';
@@ -38,7 +38,6 @@ export function BatteryCard() {
   const t = useT();
   const zones = useAppStore((state) => state.zones);
   const trackingMode = useAppStore((state) => state.settings.trackingMode);
-  const setTrackingMode = useAppStore((state) => state.setTrackingMode);
   const [summary, setSummary] = useState<BatterySummary | null>(null);
   const [power, setPower] = useState<{ percent: number; charging: boolean } | null>(null);
 
@@ -87,22 +86,6 @@ export function BatteryCard() {
           ) : null}
         </View>
       </View>
-
-      {/* Reliable mode */}
-      {Platform.OS === 'android' ? (
-        <SwitchRow
-          label={t.battery.modeTitle}
-          hint={`${trackingMode === 'reliable' ? t.battery.modeReliable : t.battery.modeSaver}\n${t.battery.modeHint}`}
-          value={trackingMode === 'reliable'}
-          onChange={(on) => void setTrackingMode(on ? 'reliable' : 'saver')}
-        />
-      ) : (
-        <AppText variant="caption" color="textSecondary">
-          {t.battery.androidOnly}
-        </AppText>
-      )}
-
-      <Divider />
 
       {/* GeoNotice's own use */}
       <View style={{ gap: spacing.xs }}>

@@ -2,9 +2,9 @@
  * @module components/DraggableSheet
  * @category App components
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
-import { GestureDetector, ScrollView as GestureScrollView, usePanGesture, type PanGesture } from 'react-native-gesture-handler';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -34,37 +34,25 @@ export interface DraggableSheetProps {
 /** How fast a flick must be to jump to the next stop (points per second). */
 const FLICK_SPEED = 500;
 
-/** What {@link SheetScrollView} needs from its sheet. */
-interface SheetContextValue {
-  pan: PanGesture;
-  /** Scrolling is on only when the sheet is at its highest stop (like Instagram). */
-  scrollEnabled: boolean;
-  onScrollY: (y: number) => void;
-}
-const SheetContext = createContext<SheetContextValue | null>(null);
-
 /**
- * A bottom sheet the user can **drag up and down anywhere on it** — on the
- * handle, the title or the content — like Instagram's comment sheet:
+ * A bottom sheet with three stops (low · middle · high).
  *
- * - Below its highest stop, dragging the content moves the sheet.
- * - At the highest stop, the content scrolls; when it is scrolled to the very
- *   top, dragging further down moves the sheet down again.
- * - A quick flick jumps to the next stop; a tap on the handle goes to the next stop.
+ * **How it moves (simple and predictable):**
+ * - Drag the **top of the sheet** — the handle and the header — up or down.
+ *   A quick flick jumps to the next stop; a tap on the handle walks through the stops.
+ * - The **content always scrolls** on its own, at every stop. It never fights
+ *   with the sheet, so scrolling can never get "stuck".
  *
- * Put scrolling content in {@link SheetScrollView} (not a plain ScrollView),
- * so the sheet and the list work together. Uses react-native-gesture-handler
- * (the root layout wraps the app in `GestureHandlerRootView`).
+ * (Earlier the content also dragged the sheet, Instagram-style. Two gestures on
+ * the same finger sometimes locked each other — this version avoids that.)
  */
 export function DraggableSheet({ snapPoints, initialSnap, height: externalHeight, header, footer, children, style }: DraggableSheetProps) {
   const { colors, shadows } = useTheme();
   const [ownHeight] = useState(() => new Animated.Value(snapPoints[initialSnap]));
   const height = externalHeight ?? ownHeight;
-  /** True while the sheet sits at its highest stop (then the content may scroll). */
-  const [atTop, setAtTop] = useState(initialSnap === snapPoints.length - 1);
 
   // All drag logic is created once. `memory` inside holds values that change while dragging.
-  const [sheet] = useState(() => createSheetController(height, snapPoints, initialSnap, setAtTop));
+  const [sheet] = useState(() => createSheetController(height, snapPoints, initialSnap));
 
   // If the stops change (screen measured or rotated), stay on the same stop.
   // Compared as text, so a new array with the same numbers changes nothing.
@@ -76,52 +64,38 @@ export function DraggableSheet({ snapPoints, initialSnap, height: externalHeight
   const pan = usePanGesture({
     // Callbacks run in plain JavaScript (they move an Animated.Value).
     disableReanimated: true,
-    // Start only on a clear vertical move; sideways moves (horizontal lists) are left alone.
-    activeOffsetY: [-8, 8],
-    failOffsetX: [-20, 20],
+    activeOffsetY: [-4, 4],
     onActivate: () => sheet.begin(),
     onUpdate: (event) => sheet.move(event.changeY),
     onDeactivate: (event) => sheet.release(event.velocityY),
   });
 
   return (
-    <SheetContext.Provider value={{ pan, scrollEnabled: atTop, onScrollY: sheet.setScrollY }}>
+    <Animated.View style={[styles.sheet, { height, backgroundColor: colors.surface }, shadows.sheet, style]}>
+      {/* The grab area: handle + header. Only this part drags the sheet. */}
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.sheet, { height, backgroundColor: colors.surface }, shadows.sheet, style]}>
-          <Pressable onPress={sheet.cycle} accessibilityRole="adjustable" accessibilityLabel="Resize" style={styles.handleArea} hitSlop={4}>
+        <View>
+          <Pressable onPress={sheet.cycle} accessibilityRole="adjustable" accessibilityLabel="Resize" style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: colors.border }]} />
           </Pressable>
           {header}
-          <View style={{ flex: 1 }}>{children}</View>
-          {footer}
-        </Animated.View>
+        </View>
       </GestureDetector>
-    </SheetContext.Provider>
+      <View style={{ flex: 1 }}>{children}</View>
+      {footer}
+    </Animated.View>
   );
 }
 
 /**
  * ScrollView for the inside of a {@link DraggableSheet}. Same props as a
- * normal ScrollView. It scrolls only when the sheet is fully up; otherwise a
- * drag on it moves the sheet.
+ * normal ScrollView; it always scrolls (the sheet is moved by its top).
  */
-export function SheetScrollView({ children, onScroll, ...props }: ScrollViewProps & { children?: ReactNode }) {
-  const sheet = useContext(SheetContext);
-  if (!sheet) return <GestureScrollView {...props}>{children}</GestureScrollView>;
+export function SheetScrollView({ children, ...props }: ScrollViewProps & { children?: ReactNode }) {
   return (
-    <GestureScrollView
-      {...props}
-      simultaneousWith={sheet.pan}
-      scrollEnabled={sheet.scrollEnabled}
-      bounces={false}
-      overScrollMode="never"
-      scrollEventThrottle={16}
-      onScroll={(event) => {
-        sheet.onScrollY(event.nativeEvent.contentOffset.y);
-        onScroll?.(event);
-      }}>
+    <ScrollView overScrollMode="never" {...props}>
       {children}
-    </GestureScrollView>
+    </ScrollView>
   );
 }
 
@@ -129,16 +103,12 @@ export function SheetScrollView({ children, onScroll, ...props }: ScrollViewProp
  * Creates the drag behaviour of one sheet. Plain function (no React), so it is
  * easy to read: `begin` → `move` (many times) → `release`.
  */
-function createSheetController(height: Animated.Value, initialSnaps: number[], initialSnap: number, onTopChange: (atTop: boolean) => void) {
+function createSheetController(height: Animated.Value, initialSnaps: number[], initialSnap: number) {
   const memory = {
     snaps: initialSnaps,
     current: initialSnap,
     /** The sheet height right now (Animated.Value cannot be read synchronously). */
     value: initialSnaps[initialSnap],
-    /** How far the content is scrolled. */
-    scrollY: 0,
-    /** Whether the content was scrolled when the drag started (then the list scrolls first). */
-    startedScrolled: false,
     /** Whether this drag moved the sheet (if not, the list was scrolled — nothing to snap). */
     moved: false,
   };
@@ -154,7 +124,6 @@ function createSheetController(height: Animated.Value, initialSnaps: number[], i
   function snapTo(index: number) {
     const target = Math.max(0, Math.min(index, memory.snaps.length - 1));
     memory.current = target;
-    onTopChange(target === memory.snaps.length - 1);
     Animated.spring(height, { toValue: memory.snaps[target], useNativeDriver: false, bounciness: 4, speed: 14 }).start();
   }
 
@@ -167,33 +136,17 @@ function createSheetController(height: Animated.Value, initialSnaps: number[], i
     memory.snaps = snaps;
     memory.current = Math.min(memory.current, snaps.length - 1);
     height.setValue(snaps[memory.current]);
-    onTopChange(memory.current === snaps.length - 1);
-  }
-
-  function setScrollY(y: number) {
-    memory.scrollY = y;
   }
 
   function begin() {
     height.stopAnimation();
-    memory.startedScrolled = memory.scrollY > 1;
     memory.moved = false;
   }
 
   /** `changeY`: how far the finger moved since the last update (down = positive). */
   function move(changeY: number) {
-    const isFullyUp = memory.value >= highest() - 0.5;
-    // Fully up and dragging up → the list scrolls, the sheet stays.
-    if (isFullyUp && changeY < 0) return;
-    // Fully up, list scrolled down, dragging down → the list scrolls back first.
-    if (isFullyUp && changeY > 0 && memory.scrollY > 1) return;
-    // The list started scrolled: let it reach the top before the sheet moves.
-    if (memory.startedScrolled && memory.scrollY > 1) return;
-
-    const next = Math.max(lowest(), Math.min(memory.value - changeY, highest()));
-    if (!memory.moved && next < highest()) onTopChange(false); // stop the list while the sheet moves
     memory.moved = true;
-    height.setValue(next);
+    height.setValue(Math.max(lowest(), Math.min(memory.value - changeY, highest())));
   }
 
   /** Finger lifted: go to the nearest stop (a quick flick moves one stop). */
@@ -209,7 +162,7 @@ function createSheetController(height: Animated.Value, initialSnaps: number[], i
     snapTo(nearest);
   }
 
-  return { cycle, setSnapPoints, setScrollY, begin, move, release };
+  return { cycle, setSnapPoints, begin, move, release };
 }
 
 const styles = StyleSheet.create({
@@ -222,6 +175,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
     overflow: 'hidden',
   },
-  handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.md },
-  handle: { width: 40, height: 5, borderRadius: 3 },
+  // Tall, full-width grab area so the sheet is easy to catch.
+  handleArea: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
+  handle: { width: 36, height: 4, borderRadius: 2 },
 });

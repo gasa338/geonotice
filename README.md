@@ -8,9 +8,13 @@ The app also watches itself: if the phone puts it to sleep to save battery, it t
 
 - **Sharing** (`src/features/share/`): share a zone as a signed link. When you change it and
   tap “Send update”, the receiver's copy is **updated, never doubled**. Only the owner can update it.
-- **Plans** (`src/features/plan/`): 30-day promo with everything unlocked, then a free plan
-  (5 own zones, 2 shares a day — received zones are free, existing zones always keep working).
-  More: a **rewarded ad the user chooses to watch** (+1 zone / +1 share) or **GeoNotice Pro** (monthly / yearly).
+- **Plans** (`src/features/plan/planConfig.ts`): 15-day promo (6 zones, 2 shares a day, alarms),
+  then Free (3 zones, 1 share a day). **GeoNotice Plus** (25 zones, 10 shares a day) and
+  **GeoNotice Pro** (no limits + alarm reminders), monthly or yearly. On every plan except Pro a
+  **rewarded ad the user chooses to watch** adds +1 zone or +1 share. Received zones are free,
+  existing zones always keep working.
+- **Developer tools** (activity log, battery measurements, test buttons) are on in the preview APK
+  and off in the production build — `src/config/devTools.ts`.
 - **Look:** champagne-on-graphite, Fraunces (titles) + Inter (text); light and dark follow the phone.
 - **Map:** OpenStreetMap via Leaflet — no Google key. Optional free CARTO key (`EXPO_PUBLIC_CARTO_KEY` in `.env`).
 - **Languages:** English (main) and Serbian.
@@ -52,14 +56,15 @@ npx eas-cli@latest build --profile preview --platform android
 ## Plans & ads — test mode and going live
 
 Until keys are set, everything runs in **test mode**: purchases are simulated and the
-"ad" is a 5-second test screen. The Plan screen has **Test tools** (end the promo, remove Pro).
+"ad" is a 5-second test screen. The Plan screen has **Test tools** (end the promo, remove the subscription).
 All numbers are in `src/features/plan/planConfig.ts`.
 
 To go live:
 
-1. **Google Play Console** → Monetize → Subscriptions → create `pro` with a monthly and a yearly base plan.
+1. **Google Play Console** → Monetize → Subscriptions → create `plus` and `pro`, each with a monthly and a yearly base plan.
 2. **RevenueCat** (free up to a revenue limit) → new project → Android app (link the Play service account)
-   → entitlement `pro` → default offering with *Monthly* and *Annual* packages
+   → entitlements `plus` and `pro` (attach the Pro products to both)
+   → default offering with packages `plus_monthly`, `plus_yearly`, `pro_monthly`, `pro_yearly`
    → copy the public Android SDK key to `planConfig.ts → revenueCat.androidApiKey`.
 3. **AdMob** → add the app → create a **Rewarded** ad unit
    → app id into `app.config.ts → ADMOB_APP_ID.android`, unit id into `planConfig.ts → admob.rewardedAndroid`
@@ -86,7 +91,7 @@ The phone home-screen icon is `assets/images/icon.png` (1024 × 1024) plus the `
 | "All the time" location permission | not needed | needed |
 | Settings → Testing → *Live distance* | ✓ | – |
 | Subscriptions and ads | test mode | real (once keys are set) |
-| Opening shared links by tap | – (use “Paste a shared zone”) | ✓ |
+| Opening shared links by tap | – (use More → “Add a shared zone”) | ✓ (`geonotice://` only where the chat app makes it clickable; web links everywhere — `src/features/share/README.md`) |
 
 The app detects this automatically (`src/utils/runtime.ts → IS_EXPO_GO`).
 
@@ -99,9 +104,9 @@ The app detects this automatically (`src/utils/runtime.ts → IS_EXPO_GO`).
 5. On Xiaomi / Samsung / Huawei: Settings → Apps → GeoNotice → Battery → **Unrestricted**.
 6. The card **Is GeoNotice working?** shows what may block reminders, with a **Fix** button for each.
 7. Sharing: Zone → **Share zone** → send it to yourself (e.g. Viber "My notes") → on a second phone tap the
-   link (or copy the message → Shared → **Paste a shared zone**). Edit the zone, tap **Send update**,
+   link (or copy the message → More → **Add a shared zone**). Edit the zone, tap **Send update**,
    import again — the zone is updated, not doubled.
-8. Plans: Plan → Test tools → **End promo now**; create a 6th zone → GeoNotice Pro opens with the
+8. Plans: More → Your plan → Test tools → **End promo now**; create a 4th zone → “Choose your plan” opens with the
    “Or, for free” ad button.
 
 ## Django model (for phase 2)

@@ -49,26 +49,25 @@ pri prvom pokretanju (`data/zones.ts → migrateFromV1`). Stari podaci ostaju ne
 src/
 ├── app/                        ← RUTE (1 red po fajlu)
 │   ├── _layout.tsx             ← start, alarm, tap na obaveštenje, banner
-│   ├── (tabs)/_layout.tsx      ← donji meni (iz podešavanja)
+│   ├── (tabs)/_layout.tsx      ← donji meni: Mapa · Moje zone · Više
 │   ├── (tabs)/index.tsx        → features/map/MapScreen
 │   ├── (tabs)/zones/           → lista zona + detalj zone (/zones/<id>)
-│   ├── (tabs)/shared.tsx       → Deljeno (features/share/SharedScreen)
-│   ├── (tabs)/plan.tsx         → Plan (features/plan/PlanScreen)
-│   ├── (tabs)/settings.tsx, more.tsx
-│   ├── share.tsx               → uvoz podeljene zone (link geonotice://share?z=… ili „Nalepi“)
-│   ├── pro.tsx                 → GeoNotice Pro (paywall, /pro?reason=zones|shares)
+│   ├── (tabs)/plan.tsx, settings.tsx → otvaraju se iz „Više“ (bez dugmeta u meniju)
+│   ├── (tabs)/more.tsx         → Više
+│   ├── share.tsx               → uvoz podeljene zone (link ili Više → „Dodaj podeljenu zonu“)
+│   ├── z.tsx                   → prima web link https://…/z#… (kad uključiš web linkove)
+│   ├── pro.tsx                 → Izaberi plan: Plus / Pro (/pro?reason=zones|shares|alarm)
 │   ├── edit-zone/[id].tsx      → nova zona (/edit-zone/new) / izmena
 │   ├── alarm/[id].tsx          → alarm preko celog ekrana
 │   ├── permissions.tsx         → Lokacija i obaveštenja
-│   ├── navigation.tsx          → Organizuj navigaciju
 │   └── welcome.tsx
 │
 ├── features/                   ← ★ CELINE
 │   ├── map/                    ← početni ekran sa mapom
 │   ├── zones/                  ← lista, detalj, uređivač, zoneActions (uredi/obriši), zoneVisuals
 │   ├── share/                  ← ★ deljenje zona (potpisani link, ažuriranje bez dupliranja)
-│   ├── plan/                   ← ★ promo period, besplatan plan, Pro pretplata, reklame po izboru
-│   ├── settings/               ← podešavanja, dozvole + dnevnik, navigacija
+│   ├── plan/                   ← ★ promo, besplatno, Plus i Pro pretplata, reklame po izboru
+│   ├── settings/               ← podešavanja (tema, jezik, ime), lokacija i obaveštenja
 │   ├── alarm/                  ← ★ alarm: alarmConfig, alarmSound, AlarmScreen
 │   ├── health/                 ← ★ čuvar: da li aplikacija stvarno radi u pozadini
 │   ├── battery/                ← potrošnja baterije + pouzdan režim
@@ -78,17 +77,18 @@ src/
 ├── components/                 ← zajedničko
 │   ├── map/WebMap.tsx          ← ★ mapa (Leaflet + OpenStreetMap, bez ključa)
 │   ├── map/mapHtml.ts          ← stranica mape; ovde se menja stil/izvor pločica
-│   ├── SheetScreen.tsx         ← raspored „mapa gore + list ispod“ iz dizajna
+│   ├── SheetScreen.tsx         ← „mapa gore + list ispod“ (detalj i uređivač zone)
+│   ├── TabPage.tsx             ← ★ miran ekran bez mape (liste, podešavanja, plan, više)
 │   ├── InAppBanner.tsx         ← „Kalenić pijaca je blizu 👋“ dok je app otvorena
 │   ├── Logo.tsx                ← ★ logo
-│   └── ui/                     ← AppText, Button, Card, Chip…
+│   └── ui/                     ← AppText, Button, ListGroup/ListItem, Card…
 ├── data/                       ← zones, settings, activityLog
 ├── geo/                        ← lokacija i okidanje
-├── navigation/features.ts      ← ★ registar sekcija
+├── config/devTools.ts          ← ★ alati za razvoj uklj./isklj. (dnevnik, testovi)
 ├── notifications/              ← obaveštenja (kanali, tekst, odlaganje)
 ├── i18n/                       ← ★ prevodi
 ├── store/useAppStore.ts        ← stanje + akcije
-└── theme/                      ← ★ boje, boja akcenta, tipografija
+└── theme/                      ← ★ boje (jedna paleta: šampanj), tipografija
 ```
 
 ---
@@ -145,7 +145,6 @@ share/
 ├── codec.ts             ← zona ⇄ link (kratki ključevi, base64url, Ed25519 potpis)
 ├── keys.ts              ← tvoj par ključeva (pravi se jednom, čuva na telefonu)
 ├── shareActions.ts      ← shareZone · checkImport · applyImport · makeOwnCopy
-├── SharedScreen.tsx     ← „Deljeno“: moje podeljene + primljene, „Nalepi podeljenu zonu“
 ├── ImportScreen.tsx     ← pregled pre dodavanja: Nova / Izmena v2 → v3 / Već imaš…
 └── components/ShareButton.tsx  ← „Podeli zonu“ / „Pošalji izmenu“ (+ pita za ime prvi put)
 ```
@@ -167,26 +166,34 @@ obaveštenje/alarm i štiklirane stavke liste. Primljena zona se ne računa u li
 
 ```
 plan/
-├── planConfig.ts        ← ★ SVE BROJKE: promo 30 dana, 5 zona, 2 deljenja/dan, reklame, ključevi
+├── planConfig.ts        ← ★ SVE BROJKE: promo 15 dana, limiti po planu, reklame, ključevi, cene
 ├── planState.ts         ← brojači na telefonu (početak promo perioda, deljenja i reklame po danu)
 ├── planStore.ts         ← status (trial / free / pro), canCreateZone, canShare, watchAdFor…
 ├── billing.ts           ← RevenueCat (pretplata preko Google Play-a)
 ├── ads.ts               ← AdMob nagradna reklama — SAMO kad korisnik izabere
 ├── PlanScreen.tsx       ← „Plan“: status, potrošnja, +1 zona / +1 deljenje uz reklamu
-├── PaywallScreen.tsx    ← GeoNotice Pro (mesečno / godišnje) + „Ili, besplatno“
+├── PaywallScreen.tsx    ← Izaberi plan: Plus i Pro (mesečno / godišnje) + „Ili, besplatno“
 └── components/          ← UsageMeter, RewardedButton, TestAdHost (lažna reklama u test režimu)
 ```
 
-- **Promo:** prvih 30 dana sve je otključano. Posle toga: 5 svojih zona, 2 deljenja dnevno.
-- **Postojeće zone se nikad ne gase** — limit važi samo za pravljenje novih.
-- **Reklama = izbor korisnika:** +1 zona (trajno, najviše `maxExtraZones`) ili +1 deljenje danas,
-  najviše `adsPerDay` dnevno. Nema banera ni reklama između ekrana.
+| Stanje | Kada | Svoje zone | Deljenja/dan | Alarm |
+|---|---|---|---|---|
+| promo | prvih 15 dana | 6 | 2 | da |
+| besplatno | posle promo perioda | 3 | 1 | – |
+| Plus | pretplata | 25 | 10 | – |
+| Pro | pretplata | ∞ | ∞ | da |
+
+- Na promo, besplatnom i Plus planu svaka reklama koju korisnik **sam izabere** daje +1 zonu
+  (trajno, najviše `maxExtraZones`) ili +1 deljenje danas, najviše `adsPerDay` dnevno.
+- **Postojeće zone se nikad ne gase** — limit važi samo za pravljenje novih (i alarm ostaje
+  na zonama koje su ga već imale).
 - **Test režim:** dok su ključevi prazni (ili u Expo Go), kupovina je simulirana a reklama je
-  5-sekundni ekran. Na ekranu Plan su „Test alati“ (završi promo, ukloni Pro).
+  5-sekundni ekran. „Alati za testiranje“ na ekranu Plan (samo kad su uključeni alati za razvoj).
 
 **Uključivanje pravih plaćanja i reklama:**
-1. Play Console: napravi pretplatu `pro` sa planovima mesečno i godišnje.
-2. RevenueCat: projekat + Android app, entitlement `pro`, offering sa paketima monthly/annual →
+1. Play Console: napravi pretplate `plus` i `pro`, svaku sa osnovnim planom mesečno i godišnje.
+2. RevenueCat: projekat + Android app, entitlements `plus` i `pro` (Pro proizvodi daju oba),
+   offering „default“ sa paketima `plus_monthly`, `plus_yearly`, `pro_monthly`, `pro_yearly` →
    `planConfig.ts → revenueCat.androidApiKey`.
 3. AdMob: app + „Rewarded“ jedinica → app id u `app.config.ts → ADMOB_APP_ID`,
    id jedinice u `planConfig.ts → admob.rewardedAndroid`. U AdMob-u uključi GDPR poruku (Privacy & messaging).
@@ -221,19 +228,21 @@ zbog zone manje od 100 m). Kartica „Baterija“ ima i dugme ka tačnoj potroš
 ## 4a. Čuvar — „Da li GeoNotice radi?“ (`src/features/health/`)
 
 Telefoni (Xiaomi, Samsung, Huawei…) mogu da uspavaju aplikaciju zbog baterije — tada podsetnici
-**tiho** ne iskaču. Čuvar to otkriva na četiri načina:
+**tiho** ne iskaču. Android uz to spušta „prioritet“ aplikacijama koje se dugo ne otvaraju. Čuvar
+to sprečava i otkriva ovako:
 
 | Način | Šta radi |
 |---|---|
 | **Provera** (`healthCheck.ts → runHealthCheck`) | dozvole, lokacija uključena, da li telefon još prati zone (ako ne — sam ih ponovo pokrene), optimizacija baterije, štednja baterije |
-| **Provera u pozadini** (`healthTask.ts`) | ista provera otprilike jednom na sat (expo-background-task / WorkManager) |
-| **Pas čuvar (watchdog)** | svaki „znak života“ pomera zakazano obaveštenje 12 h unapred. Ako je aplikacija uspavana, niko ga ne pomeri i **telefon sam prikaže** „GeoNotice možda spava“ |
+| **Provera u pozadini** (`healthTask.ts`) | ista provera otprilike na 30 min (expo-background-task / WorkManager; telefon je može odložiti) |
+| **Podsetnici za buđenje** | svaki „znak života“ (provera, GPS pozicija, događaj zone, otvaranje) pomera zakazana obaveštenja unapred. Dok aplikacija radi, nikad se ne pojave. Ako je uspavana (≥ 4 h tišine), **telefon sam prikaže** „Dodirni da tvoje zone ostanu praćene“ u 9, 13 i 18 h, do 3 dana. Dodir otvara aplikaciju = ponovo budna. Podešavanje: Kad zatreba / Svaki dan (+ jutarnje obaveštenje) / Isključeno |
+| **Koraci koje Android ne javlja** | „Ne pauziraj kad se ne koristi“ (Android 11+) i „Automatsko pokretanje“ (Xiaomi, Huawei, Samsung…) — „Popravi“ otvara podešavanje, „Gotovo“ potvrđuje |
 | **Rupa i zakašnjenje** | pri otvaranju: „GeoNotice je bio uspavan od … do …“; a ako GPS odmah po otvaranju nađe da si u zoni koju sistem nije javio → „Podsetnik je zakasnio“ |
 
 Ozbiljni problemi pronađeni u pozadini javljaju se tihim obaveštenjem (kanal `app-status`,
 najviše jednom dnevno po problemu). Sve se vidi u kartici **„Da li GeoNotice radi?“** na ekranu
 Lokacija i obaveštenja (dugme „Popravi“ otvara pravo podešavanje), a traka na dnu mape
-upozori kad nešto nije u redu. Vremena i granice: `healthConfig.ts`.
+upozori kad nešto nije u redu („2 stvari traže pažnju…“). Vremena i granice: `healthConfig.ts`.
 
 ---
 
@@ -256,15 +265,13 @@ gašenje mućkanjem…) dodaješ ovde, bez diranja lokacije i obaveštenja.
 ## 5. Mapa
 
 ### Pomerljivi list (sheet)
-`components/DraggableSheet.tsx` — list ispod mape se povlači gore/dole **bilo gde na njemu**
-(ručica, naslov ili sadržaj), kao na Instagramu, i staje na 3 visine (malo · kao u dizajnu · visoko):
-- dok list nije skroz gore, povlačenje sadržaja pomera list;
-- kad je skroz gore, sadržaj se skroluje; kad je skrolovan do vrha, povlačenje nadole spušta list;
-- brz potez pomera za jedan korak, dodir na ručicu ide na sledeću visinu.
+`components/DraggableSheet.tsx` — list ispod mape staje na 3 visine (malo · srednje · visoko).
+- **List se pomera povlačenjem vrha** (ručica + zaglavlje); brz potez pomera za jedan korak,
+  dodir na ručicu ide na sledeću visinu.
+- **Sadržaj se uvek skroluje sam**, na svakoj visini. Dva pokreta na istom prstu se više ne
+  „bore“, pa skrolovanje ne može da se zaglavi (ranije je i sadržaj pomerao list).
 
-Sadržaj koji se skroluje stavi u `SheetScrollView` (ne običan `ScrollView`). Koristi
-react-native-gesture-handler (root layout je umotan u `GestureHandlerRootView`).
-Koriste ga `SheetScreen` (svi ekrani sa mapom gore) i `MapScreen`. Visine se menjaju u `snapPoints`.
+Koriste ga `SheetScreen` (detalj i uređivač zone) i `MapScreen`. Visine se menjaju u `snapPoints`.
 
 ### Pločice mape
 - **Sa CARTO ključem** (`EXPO_PUBLIC_CARTO_KEY` u `.env`) — svetli/tamni izgled iz dizajna.
@@ -280,10 +287,11 @@ Koriste ga `SheetScreen` (svi ekrani sa mapom gore) i `MapScreen`. Visine se men
 
 ## 6. Navigacija
 
-- Registar `navigation/features.ts`: id, ruta, ikonice, `status`, `showInMore`.
-- Donji meni = `settings.tabBar` (podrazumevano Mapa · Moje zone · Deljeno) + uvek „Više“.
-- Sekcije van menija postoje i otvaraju se iz „Više“ (meni ostaje vidljiv).
+- Donji meni je stalan: **Mapa · Moje zone · Više** (`app/(tabs)/_layout.tsx`).
+- Plan i Podešavanja se otvaraju iz „Više“ i žive u tabovima bez dugmeta (meni ostaje vidljiv).
 - „Moje zone“ je mali stack (lista + detalj), zato je meni vidljiv i na detalju.
+- Mapa je samo tamo gde ima smisla (Mapa, detalj i uređivač zone); ostali ekrani su mirni
+  `TabPage` ekrani sa velikim naslovom.
 
 **Dugme nazad.** `SheetScreen` crta belo „← Naziv“ dugme kad ima `backLabel`. Ekran otvoren sa
 `?from=<ruta>` (npr. detalj zone sa mape: `from: '/'`) uvek dobija „← Nazad“ koje vraća tačno tamo.
@@ -292,11 +300,12 @@ Napuštanjem taba njegov mali stack se vraća na listu (`popToTopOnBlur`).
 **Biranje mesta zone:** u uređivaču se mesto bira na **velikoj mapi iza lista** (dodir ili
 prevlačenje pina, dugme „moja lokacija“). Radijus i ostali podaci ostaju u listu ispod.
 
-**Uredi / obriši zonu:** `features/zones/zoneActions.ts` — koristi ga detalj zone (dugmad
-„Uredi zonu“ / „Obriši zonu“), dugme „⋮“ (ili dugi pritisak) u svakom redu liste, i uređivač.
+**Uredi / obriši zonu:** `features/zones/zoneActions.ts` — koristi ga detalj zone („Uredi“ gore
+desno, „Obriši zonu“ dole), dugi pritisak na red liste, i uređivač.
 
-**Nova sekcija:** `FeatureId` u `data/types.ts` → folder u `features/` → ruta u `app/(tabs)/` →
-zapis u `FEATURES` → tekstovi u `features.<id>` u `en.ts` i `sr.ts`.
+**Alati za razvoj:** `config/devTools.ts → DEV_TOOLS` — uključeni u razvoju i u `preview` APK-u
+(`eas.json → preview → env`), isključeni u `production` buildu. Kriju dnevnik aktivnosti,
+merenje baterije, testna obaveštenja/alarm, „Stigni u …“ i test alate plana.
 
 ---
 
@@ -305,13 +314,15 @@ zapis u `FEATURES` → tekstovi u `features.<id>` u `en.ts` i `sr.ts`.
 | Šta | Gde |
 |---|---|
 | Logo | `components/Logo.tsx` (ili `assets/images/logo.png` + `USE_IMAGE_LOGO = true`) |
-| Boje / boje akcenta | `theme/index.ts` (`lightColors`, `darkColors`, `ACCENTS`) |
+| Boje | `theme/index.ts` (`lightColors`, `darkColors`) |
 | Ikonica i boja tipa zone | `features/zones/zoneVisuals.ts → ZONE_KINDS` |
 | Opseg radijusa | `geo/constants.ts → MIN_RADIUS`, `features/zones/components/RadiusSlider.tsx → MAX_RADIUS` |
 | Tekstovi | `i18n/en.ts`, `i18n/sr.ts` |
 | Promo dani, limiti, reklame, cene za test | `features/plan/planConfig.ts` |
 | RevenueCat / AdMob ključevi | `features/plan/planConfig.ts`, `app.config.ts → ADMOB_APP_ID` |
 | Tekst poruke uz podeljeni link | `i18n/*.ts → share.message` |
+| Koliko zona može da sadrži (beleška, lista) | `features/zones/zoneLimits.ts` |
+| Web linkovi za deljenje | `features/share/shareConfig.ts → webPrefix`, `app.config.ts → SHARE_WEB` |
 | Ponašanje alarma | `features/alarm/alarmConfig.ts` |
 | Zvuk alarma | `assets/sounds/alarm.wav` + promeni `ALARM_CHANNEL_ID` u `notifications/notifications.ts` |
 
@@ -322,5 +333,5 @@ zapis u `FEATURES` → tekstovi u `features.<id>` u `en.ts` i `sr.ts`.
 - `data/api/mappers.ts → ZoneDTO` je tačan opis serializera.
 - Deljenje može da pređe na server (kraći linkovi, automatsko slanje izmena): `shareId` i `version`
   već postoje, pa server samo čuva poslednju verziju po `shareId`; menja se `shareActions.ts`.
-- Pro status se već proverava preko RevenueCat-a (ne treba ti sopstveni server za pretplate).
+- Plus/Pro status se već proverava preko RevenueCat-a (ne treba ti sopstveni server za pretplate).
 - Lokalna kopija zona ostaje izvor za okidanje (pozadina mora da radi bez interneta) + sinhronizacija.

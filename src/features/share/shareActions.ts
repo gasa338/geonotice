@@ -70,7 +70,7 @@ export async function shareZone(zone: Zone, t: Dictionary): Promise<ShareResult>
     ver: share.version,
     own: share.ownerName,
     key: publicKey,
-    at: new Date().toISOString(),
+    at: Math.floor(Date.now() / 1000),
     z: zoneToContent(zone),
   };
   const link = encodeShareLink(payload, secretKey);

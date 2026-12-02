@@ -22,32 +22,55 @@
  * @module features/zones/ZoneEditorScreen
  * @category Feature: Zones
  */
-import * as Location from 'expo-location';
-import { router, useLocalSearchParams } from 'expo-router';
+import * as Location from "expo-location";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Switch,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { usePlanStore } from '@/features/plan/planStore';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetScreen } from "@/components/SheetScreen";
+import type { WebMapProps } from "@/components/map/WebMap";
+import {
+  AppText,
+  Button,
+  Icon,
+  Notice,
+  SegmentedControl,
+  TextField,
+  type IconName,
+} from "@/components/ui";
+import type {
+  AlertStyle,
+  ChecklistItem,
+  ContentMode,
+  RepeatMode,
+  TriggerType,
+  ZoneKind,
+} from "@/data/types";
+import { emptyZoneInput } from "@/data/zones";
+import { usePlanStore } from "@/features/plan/planStore";
+import { RELIABLE_BACKGROUND_RADIUS } from "@/geo/constants";
+import { getLastPosition } from "@/geo/foregroundWatcher";
+import { usePosition } from "@/hooks/usePosition";
+import { useT } from "@/i18n/useT";
+import { useAppStore, useZone } from "@/store/useAppStore";
+import { radius as corner, spacing, useTheme } from "@/theme";
+import type { LatLng } from "@/utils/geo";
+import { IS_EXPO_GO } from "@/utils/runtime";
 
-import { SheetScreen } from '@/components/SheetScreen';
-import type { WebMapProps } from '@/components/map/WebMap';
-import { AppText, Button, Icon, Notice, SegmentedControl, TextField, type IconName } from '@/components/ui';
-import type { AlertStyle, ChecklistItem, ContentMode, RepeatMode, TriggerType, ZoneKind } from '@/data/types';
-import { emptyZoneInput } from '@/data/zones';
-import { RELIABLE_BACKGROUND_RADIUS } from '@/geo/constants';
-import { getLastPosition } from '@/geo/foregroundWatcher';
-import { usePosition } from '@/hooks/usePosition';
-import { useT } from '@/i18n/useT';
-import { useAppStore, useZone } from '@/store/useAppStore';
-import { radius as corner, spacing, useTheme } from '@/theme';
-import type { LatLng } from '@/utils/geo';
-import { IS_EXPO_GO } from '@/utils/runtime';
-
-import { ChecklistEditor } from './components/ChecklistEditor';
-import { RadiusSlider } from './components/RadiusSlider';
-import { confirmDeleteZone } from './zoneActions';
-import { toMapZone, ZONE_KIND_ORDER, ZONE_KINDS } from './zoneVisuals';
+import { ChecklistEditor } from "./components/ChecklistEditor";
+import { RadiusSlider } from "./components/RadiusSlider";
+import { confirmDeleteZone } from "./zoneActions";
+import { ZONE_LIMITS } from "./zoneLimits";
+import { toMapZone, ZONE_KIND_ORDER, ZONE_KINDS } from "./zoneVisuals";
 
 /** Where the map starts when nothing else is known (Belgrade). */
 const FALLBACK: LatLng = { latitude: 44.8125, longitude: 20.4612 };
@@ -55,14 +78,23 @@ const FALLBACK: LatLng = { latitude: 44.8125, longitude: 20.4612 };
 /** Asks for location permission and returns the current position, or `null`. */
 async function getCurrentLocation(): Promise<LatLng | null> {
   const watched = getLastPosition();
-  if (watched) return { latitude: watched.coords.latitude, longitude: watched.coords.longitude };
+  if (watched)
+    return {
+      latitude: watched.coords.latitude,
+      longitude: watched.coords.longitude,
+    };
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== 'granted') return null;
+    if (permission.status !== "granted") return null;
     const position =
       (await Location.getLastKnownPositionAsync({ maxAge: 60_000 })) ??
-      (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
-    return { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      (await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      }));
+    return {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    };
   } catch {
     return null;
   }
@@ -73,9 +105,11 @@ async function getAddress(point: LatLng): Promise<string | null> {
   try {
     const [result] = await Location.reverseGeocodeAsync(point);
     if (!result) return null;
-    const street = [result.street, result.streetNumber].filter(Boolean).join(' ');
+    const street = [result.street, result.streetNumber]
+      .filter(Boolean)
+      .join(" ");
     const parts = [street || result.name, result.city].filter(Boolean);
-    return parts.length > 0 ? parts.join(', ') : null;
+    return parts.length > 0 ? parts.join(", ") : null;
   } catch {
     return null;
   }
@@ -103,7 +137,7 @@ function OptionButtons<T extends string>({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+    <View style={{ flexDirection: "row", gap: spacing.sm }}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -112,9 +146,19 @@ function OptionButtons<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.optionButton, { backgroundColor: selected ? colors.primary : colors.surface }]}>
-            {selected ? <Icon name="checkmark" size={16} color="onPrimary" /> : null}
-            <AppText variant="button" color={selected ? 'onPrimary' : 'text'} style={{ fontSize: 15 }}>
+            style={[
+              styles.optionButton,
+              { backgroundColor: selected ? colors.primary : colors.surface },
+            ]}
+          >
+            {selected ? (
+              <Icon name="checkmark" size={16} color="onPrimary" />
+            ) : null}
+            <AppText
+              variant="button"
+              color={selected ? "onPrimary" : "text"}
+              style={{ fontSize: 15 }}
+            >
               {option.label}
             </AppText>
           </Pressable>
@@ -139,7 +183,7 @@ function OptionCards<T extends string>({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+    <View style={{ flexDirection: "row", gap: spacing.sm }}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -155,12 +199,27 @@ function OptionCards<T extends string>({
                 backgroundColor: selected ? colors.primarySoft : colors.surface,
                 borderColor: selected ? colors.primary : colors.border,
               },
-            ]}>
-            <Icon name={option.icon} size={22} color={selected ? 'primary' : 'textSecondary'} />
-            <AppText variant="button" color={selected ? 'primary' : 'text'} style={{ fontSize: 15 }} numberOfLines={1}>
+            ]}
+          >
+            <Icon
+              name={option.icon}
+              size={22}
+              color={selected ? "primary" : "textSecondary"}
+            />
+            <AppText
+              variant="button"
+              color={selected ? "primary" : "text"}
+              style={{ fontSize: 15 }}
+              numberOfLines={1}
+            >
               {option.label}
             </AppText>
-            <AppText variant="caption" color="textSecondary" style={{ fontSize: 12 }} numberOfLines={2}>
+            <AppText
+              variant="caption"
+              color="textSecondary"
+              style={{ fontSize: 12 }}
+              numberOfLines={2}
+            >
               {option.description}
             </AppText>
           </Pressable>
@@ -173,37 +232,61 @@ function OptionCards<T extends string>({
 /** The editor form. */
 function ZoneForm() {
   const t = useT();
-  const { colors } = useTheme();
-  const params = useLocalSearchParams<{ id: string; name?: string; lat?: string; lng?: string }>();
-  const isNew = params.id === 'new';
+  const { colors, shadows } = useTheme();
+  const params = useLocalSearchParams<{
+    id: string;
+    name?: string;
+    lat?: string;
+    lng?: string;
+  }>();
+  const isNew = params.id === "new";
   const existing = useZone(isNew ? undefined : params.id);
   const saveZone = useAppStore((state) => state.saveZone);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const position = usePosition();
-  const otherZones = useAppStore((state) => state.zones).filter((zone) => zone.id !== params.id);
+  const otherZones = useAppStore((state) => state.zones).filter(
+    (zone) => zone.id !== params.id,
+  );
 
   // ---- Form state (starts from the saved zone, or from defaults) --------------
-  const start = existing ?? { ...emptyZoneInput(), name: params.name ?? '' };
-  const startPoint =
-    existing ? { latitude: existing.latitude, longitude: existing.longitude }
-    : params.lat && params.lng ? { latitude: Number(params.lat), longitude: Number(params.lng) }
-    : null;
+  const start = existing ?? { ...emptyZoneInput(), name: params.name ?? "" };
+  const startPoint = existing
+    ? { latitude: existing.latitude, longitude: existing.longitude }
+    : params.lat && params.lng
+      ? { latitude: Number(params.lat), longitude: Number(params.lng) }
+      : null;
 
   const [name, setName] = useState(start.name);
   const [address, setAddress] = useState<string | null>(start.address);
   const [point, setPoint] = useState<LatLng | null>(startPoint);
   const [zoneRadius, setZoneRadius] = useState(start.radius);
   const [kind, setKind] = useState<ZoneKind>(start.kind);
-  const [contentMode, setContentMode] = useState<ContentMode>(start.contentMode);
+  const [contentMode, setContentMode] = useState<ContentMode>(
+    start.contentMode,
+  );
   const [note, setNote] = useState(start.note);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(start.checklist);
   const [trigger, setTrigger] = useState<TriggerType>(start.trigger);
   const [repeat, setRepeat] = useState<RepeatMode>(start.repeat);
   const [alertStyle, setAlertStyle] = useState<AlertStyle>(start.alertStyle);
+  // Alarm reminders are Pro (and promo). A zone that already rings keeps its alarm.
+  const alarmAllowed =
+    usePlanStore((state) => state.canUseAlarm()) ||
+    start.alertStyle === "alarm";
+
+  function chooseAlertStyle(style: AlertStyle) {
+    if (style === "alarm" && !alarmAllowed) {
+      router.push({ pathname: "/pro", params: { reason: "alarm" } });
+      return;
+    }
+    setAlertStyle(style);
+  }
   /** On/off is not edited here (switch on the details screen); new zones start on. */
   const active = start.active;
-  const [resetChecklist, setResetChecklist] = useState(start.resetChecklistOnTrigger);
+  const [resetChecklist, setResetChecklist] = useState(
+    start.resetChecklistOnTrigger,
+  );
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -236,15 +319,22 @@ function ZoneForm() {
 
   /** Looks up the typed address (or, if it is empty, the name) and moves the pin there. */
   async function searchAddress() {
-    const query = (address ?? '').trim() || name.trim();
+    const query = (address ?? "").trim() || name.trim();
     if (!query) return;
     setSearching(true);
     try {
       const [found] = await Location.geocodeAsync(query);
-      if (found) await moveTo({ latitude: found.latitude, longitude: found.longitude }, true);
+      if (found)
+        await moveTo(
+          { latitude: found.latitude, longitude: found.longitude },
+          true,
+        );
       else Alert.alert(t.zoneEditor.notFoundTitle, t.zoneEditor.notFoundText);
     } catch {
-      Alert.alert(t.zoneEditor.searchFailedTitle, t.zoneEditor.searchFailedText);
+      Alert.alert(
+        t.zoneEditor.searchFailedTitle,
+        t.zoneEditor.searchFailedText,
+      );
     } finally {
       setSearching(false);
     }
@@ -253,18 +343,25 @@ function ZoneForm() {
   async function goToMyLocation() {
     const here = await getCurrentLocation();
     if (here) await moveTo(here, true);
-    else Alert.alert(t.zoneEditor.locationUnavailableTitle, t.zoneEditor.locationUnavailableText);
+    else
+      Alert.alert(
+        t.zoneEditor.locationUnavailableTitle,
+        t.zoneEditor.locationUnavailableText,
+      );
   }
 
   async function save() {
     if (!point) return;
     if (!name.trim()) {
-      Alert.alert(t.zoneEditor.nameRequiredTitle, t.zoneEditor.nameRequiredText);
+      Alert.alert(
+        t.zoneEditor.nameRequiredTitle,
+        t.zoneEditor.nameRequiredText,
+      );
       return;
     }
     // Free plan: a new zone needs a free slot (Pro / promo → always).
     if (isNew && !usePlanStore.getState().canCreateZone()) {
-      router.push({ pathname: '/pro', params: { reason: 'zones' } });
+      router.push({ pathname: "/pro", params: { reason: "zones" } });
       return;
     }
     setSaving(true);
@@ -288,7 +385,8 @@ function ZoneForm() {
         },
         isNew ? undefined : params.id,
       );
-      if (isNew) router.replace({ pathname: '/zones/[id]', params: { id: saved.id } });
+      if (isNew)
+        router.replace({ pathname: "/zones/[id]", params: { id: saved.id } });
       else router.back();
     } finally {
       setSaving(false);
@@ -296,7 +394,8 @@ function ZoneForm() {
   }
 
   function confirmDelete() {
-    if (existing) confirmDeleteZone(existing, t, () => router.dismissTo('/zones'));
+    if (existing)
+      confirmDeleteZone(existing, t, () => router.dismissTo("/zones"));
   }
 
   // ---- Screen --------------------------------------------------------------------
@@ -310,8 +409,17 @@ function ZoneForm() {
   }
 
   const cancel = (
-    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-      <AppText variant="button" color="primary">
+    <Pressable
+      onPress={() => router.back()}
+      hitSlop={10}
+      accessibilityRole="button"
+      style={[
+        styles.headerPill,
+        { backgroundColor: colors.surface },
+        shadows.floating,
+      ]}
+    >
+      <AppText variant="button" color="text">
         {t.common.cancel}
       </AppText>
     </Pressable>
@@ -319,16 +427,40 @@ function ZoneForm() {
 
   // The big map behind the sheet is where the place is picked.
   const mapHeight = Math.round(windowHeight * 0.45);
-  const mapPadding = { top: insets.top + 64, bottom: windowHeight - insets.top - mapHeight };
+  const mapPadding = {
+    top: insets.top + 64,
+    bottom: windowHeight - insets.top - mapHeight,
+  };
   const pickerMap: WebMapProps = {
     // Your other zones, so you can see where the new one sits next to them.
-    zones: otherZones.map((zone) => ({ ...toMapZone(zone, colors.primary), active: false })),
-    pin: point ? { lat: point.latitude, lng: point.longitude, radius: zoneRadius, icon: ZONE_KINDS[kind].icon, draggable: true } : null,
+    zones: otherZones.map((zone) => ({
+      ...toMapZone(zone, colors.primary),
+      active: false,
+    })),
+    pin: point
+      ? {
+          lat: point.latitude,
+          lng: point.longitude,
+          radius: zoneRadius,
+          icon: ZONE_KINDS[kind].icon,
+          draggable: true,
+        }
+      : null,
     user: position,
     showLabels: false,
     view: point
-      ? { key: `pin-${viewKey}`, center: { lat: point.latitude, lng: point.longitude }, zoom: zoneRadius > 400 ? 14 : 16, padding: mapPadding }
-      : { key: 'waiting', center: { lat: FALLBACK.latitude, lng: FALLBACK.longitude }, zoom: 13, padding: mapPadding },
+      ? {
+          key: `pin-${viewKey}`,
+          center: { lat: point.latitude, lng: point.longitude },
+          zoom: zoneRadius > 400 ? 14 : 16,
+          padding: mapPadding,
+        }
+      : {
+          key: "waiting",
+          center: { lat: FALLBACK.latitude, lng: FALLBACK.longitude },
+          zoom: 13,
+          padding: mapPadding,
+        },
     onPress: (tapped) => void moveTo(tapped, false),
   };
 
@@ -340,9 +472,15 @@ function ZoneForm() {
       map={pickerMap}
       mapOverlay={
         <View style={styles.mapTools} pointerEvents="box-none">
-          <View style={[styles.mapHint, { backgroundColor: colors.surface }]} pointerEvents="none">
+          <View
+            style={[styles.mapHint, { backgroundColor: colors.surface }]}
+            pointerEvents="none"
+          >
             <Icon name="move-outline" size={14} color="primary" />
-            <AppText variant="caption" style={{ fontWeight: '600', fontSize: 12 }}>
+            <AppText
+              variant="caption"
+              style={{ fontWeight: "600", fontSize: 12 }}
+            >
               {t.zoneEditor.movePin}
             </AppText>
           </View>
@@ -350,12 +488,22 @@ function ZoneForm() {
             accessibilityRole="button"
             accessibilityLabel={t.zoneEditor.myLocation}
             onPress={() => void goToMyLocation()}
-            style={[styles.locate, { backgroundColor: colors.surface }]}>
+            style={[styles.locate, { backgroundColor: colors.surface }]}
+          >
             <Icon name="locate" size={20} color="primary" />
           </Pressable>
         </View>
       }
-      footer={<Button title={t.zoneEditor.save} icon="checkmark" loading={saving} disabled={!point} onPress={() => void save()} />}>
+      footer={
+        <Button
+          title={t.zoneEditor.save}
+          icon="checkmark"
+          loading={saving}
+          disabled={!point}
+          onPress={() => void save()}
+        />
+      }
+    >
       {/* 1. Where */}
       <View style={{ gap: spacing.md }}>
         <AppText variant="headline">{t.zoneEditor.where}</AppText>
@@ -364,20 +512,30 @@ function ZoneForm() {
           icon="bookmark-outline"
           value={name}
           onChangeText={setName}
+          maxLength={ZONE_LIMITS.name}
           placeholder={t.zoneEditor.namePlaceholder}
           returnKeyType="next"
         />
         <TextField
           label={t.zoneEditor.addressLabel}
           icon="location-outline"
-          value={address ?? ''}
+          value={address ?? ""}
           onChangeText={setAddress}
           onSubmitEditing={() => void searchAddress()}
           returnKeyType="search"
           placeholder={t.zoneEditor.addressPlaceholder}
           right={
-            <Pressable accessibilityRole="button" accessibilityLabel={t.zoneEditor.search} hitSlop={10} onPress={() => void searchAddress()}>
-              {searching ? <ActivityIndicator color={colors.primary} /> : <Icon name="search" size={22} color="primary" />}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.zoneEditor.search}
+              hitSlop={10}
+              onPress={() => void searchAddress()}
+            >
+              {searching ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <Icon name="search" size={22} color="primary" />
+              )}
             </Pressable>
           }
         />
@@ -393,7 +551,9 @@ function ZoneForm() {
       {/* 2. Radius */}
       <View style={{ gap: spacing.sm }}>
         <RadiusSlider value={zoneRadius} onChange={setZoneRadius} />
-        {zoneRadius < RELIABLE_BACKGROUND_RADIUS ? <Notice tone="warning" text={t.zoneEditor.smallRadiusWarning} /> : null}
+        {zoneRadius < RELIABLE_BACKGROUND_RADIUS ? (
+          <Notice tone="warning" text={t.zoneEditor.smallRadiusWarning} />
+        ) : null}
       </View>
 
       {/* 3. What to remember */}
@@ -403,12 +563,18 @@ function ZoneForm() {
           value={contentMode}
           onChange={(value) => setContentMode(value as ContentMode)}
           options={[
-            { value: 'note', label: t.zoneEditor.note },
-            { value: 'list', label: t.zoneEditor.list },
+            { value: "note", label: t.zoneEditor.note },
+            { value: "list", label: t.zoneEditor.list },
           ]}
         />
-        {contentMode === 'note' ? (
-          <TextField value={note} onChangeText={setNote} placeholder={t.zoneEditor.notePlaceholder} multiline />
+        {contentMode === "note" ? (
+          <TextField
+            value={note}
+            onChangeText={setNote}
+            maxLength={ZONE_LIMITS.note}
+            placeholder={t.zoneEditor.notePlaceholder}
+            multiline
+          />
         ) : (
           <ChecklistEditor items={checklist} onChange={setChecklist} />
         )}
@@ -419,13 +585,27 @@ function ZoneForm() {
         <AppText variant="headline">{t.zoneEditor.alert}</AppText>
         <OptionCards
           value={alertStyle}
-          onChange={setAlertStyle}
+          onChange={chooseAlertStyle}
           options={[
-            { value: 'notification', label: t.zoneEditor.notification, description: t.zoneEditor.notificationDesc, icon: 'notifications-outline' },
-            { value: 'alarm', label: t.zoneEditor.alarm, description: t.zoneEditor.alarmDesc, icon: 'alarm-outline' },
+            {
+              value: "notification",
+              label: t.zoneEditor.notification,
+              description: t.zoneEditor.notificationDesc,
+              icon: "notifications-outline",
+            },
+            {
+              value: "alarm",
+              label: alarmAllowed
+                ? t.zoneEditor.alarm
+                : `${t.zoneEditor.alarm} · Pro`,
+              description: t.zoneEditor.alarmDesc,
+              icon: "alarm-outline",
+            },
           ]}
         />
-        {alertStyle === 'alarm' && IS_EXPO_GO ? <Notice tone="warning" text={t.zoneEditor.alarmExpoGo} /> : null}
+        {alertStyle === "alarm" && IS_EXPO_GO ? (
+          <Notice tone="warning" text={t.zoneEditor.alarmExpoGo} />
+        ) : null}
       </View>
 
       {/* 5. When */}
@@ -435,24 +615,49 @@ function ZoneForm() {
           value={trigger}
           onChange={setTrigger}
           options={[
-            { value: 'enter', label: t.zoneEditor.onEnter, description: t.zoneEditor.onEnterDesc, icon: 'enter-outline' },
-            { value: 'exit', label: t.zoneEditor.onExit, description: t.zoneEditor.onExitDesc, icon: 'exit-outline' },
-            { value: 'both', label: t.zoneEditor.onBoth, description: t.zoneEditor.onBothDesc, icon: 'swap-horizontal-outline' },
+            {
+              value: "enter",
+              label: t.zoneEditor.onEnter,
+              description: t.zoneEditor.onEnterDesc,
+              icon: "enter-outline",
+            },
+            {
+              value: "exit",
+              label: t.zoneEditor.onExit,
+              description: t.zoneEditor.onExitDesc,
+              icon: "exit-outline",
+            },
+            {
+              value: "both",
+              label: t.zoneEditor.onBoth,
+              description: t.zoneEditor.onBothDesc,
+              icon: "swap-horizontal-outline",
+            },
           ]}
         />
       </View>
 
       {/* 6. More options */}
-      <View style={[styles.options, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.options,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: optionsOpen }}
           onPress={() => setOptionsOpen((open) => !open)}
-          style={styles.optionsHeader}>
+          style={styles.optionsHeader}
+        >
           <AppText variant="headline" style={{ flex: 1 }}>
             {t.zoneEditor.moreOptions}
           </AppText>
-          <Icon name={optionsOpen ? 'chevron-up' : 'chevron-down'} size={20} color="primary" />
+          <Icon
+            name={optionsOpen ? "chevron-up" : "chevron-down"}
+            size={20}
+            color="primary"
+          />
         </Pressable>
 
         {optionsOpen ? (
@@ -461,7 +666,14 @@ function ZoneForm() {
               <AppText variant="caption" color="textSecondary">
                 {t.zoneEditor.zoneType}
               </AppText>
-              <OptionButtons value={kind} onChange={setKind} options={ZONE_KIND_ORDER.map((value) => ({ value, label: t.kinds[value] }))} />
+              <OptionButtons
+                value={kind}
+                onChange={setKind}
+                options={ZONE_KIND_ORDER.map((value) => ({
+                  value,
+                  label: t.kinds[value],
+                }))}
+              />
             </View>
             <View style={{ gap: spacing.sm }}>
               <AppText variant="caption" color="textSecondary">
@@ -471,15 +683,15 @@ function ZoneForm() {
                 value={repeat}
                 onChange={setRepeat}
                 options={[
-                  { value: 'always', label: t.zoneEditor.everyTime },
-                  { value: 'once', label: t.zoneEditor.onlyOnce },
+                  { value: "always", label: t.zoneEditor.everyTime },
+                  { value: "once", label: t.zoneEditor.onlyOnce },
                 ]}
               />
             </View>
-            {contentMode === 'list' ? (
+            {contentMode === "list" ? (
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
-                  <AppText variant="body" style={{ fontWeight: '600' }}>
+                  <AppText variant="body" style={{ fontWeight: "600" }}>
                     {t.zoneEditor.resetList}
                   </AppText>
                   <AppText variant="caption" color="textSecondary">
@@ -490,7 +702,7 @@ function ZoneForm() {
                   value={resetChecklist}
                   onValueChange={setResetChecklist}
                   trackColor={{ true: colors.primary, false: colors.border }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={colors.onPrimary}
                 />
               </View>
             ) : null}
@@ -498,12 +710,25 @@ function ZoneForm() {
         ) : null}
       </View>
 
-      {!isNew ? <Button title={t.zoneEditor.delete} icon="trash-outline" variant="danger" onPress={confirmDelete} /> : null}
+      {!isNew ? (
+        <Button
+          title={t.zoneEditor.delete}
+          icon="trash-outline"
+          variant="danger"
+          onPress={confirmDelete}
+        />
+      ) : null}
     </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  headerPill: {
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: corner.pill,
+    justifyContent: "center",
+  },
   optionCard: {
     flex: 1,
     gap: 4,
@@ -511,11 +736,15 @@ const styles = StyleSheet.create({
     borderRadius: corner.md,
     borderWidth: 1.5,
   },
-  pickHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  mapTools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pickHint: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  mapTools: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   mapHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
@@ -525,19 +754,23 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  options: { borderRadius: corner.lg, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: spacing.lg },
-  optionsHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 54 },
+  options: {
+    borderRadius: corner.lg,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    paddingHorizontal: spacing.lg,
+  },
+  optionsHeader: { flexDirection: "row", alignItems: "center", minHeight: 54 },
   optionButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: spacing.xs,
     minHeight: 44,
     borderRadius: corner.md,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 });

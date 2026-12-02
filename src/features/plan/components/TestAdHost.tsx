@@ -57,18 +57,18 @@ export function TestAdHost() {
 
   return (
     <Modal visible={request !== null} animationType="fade" onRequestClose={skip} statusBarTranslucent>
-      <View style={[styles.screen, { backgroundColor: '#0B0C0E' }]}>
+      <View style={[styles.screen, { backgroundColor: '#000000' }]}>
         <Pressable onPress={skip} style={styles.close} hitSlop={12} accessibilityRole="button" accessibilityLabel={t.plan.testAdSkip}>
-          <Ionicons name="close" size={26} color="#F2EFE8" />
+          <Ionicons name="close" size={26} color="#F5F5F7" />
         </Pressable>
         <View style={[styles.card, { borderColor: colors.primary }]}>
-          <AppText variant="overline" style={{ color: '#D7BA7D' }}>
+          <AppText variant="overline" style={{ color: '#A1A1AA' }}>
             {t.plan.testAdTitle}
           </AppText>
-          <AppText variant="body" center style={{ color: '#F2EFE8' }}>
+          <AppText variant="body" center style={{ color: '#F5F5F7' }}>
             {t.plan.testAdText}
           </AppText>
-          <AppText variant="title" style={{ color: '#F2EFE8' }}>
+          <AppText variant="title" style={{ color: '#F5F5F7' }}>
             {t.plan.testAdCloses(left)}
           </AppText>
         </View>

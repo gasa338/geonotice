@@ -171,6 +171,8 @@ export default function RootLayout() {
       router.push('/permissions');
       return;
     }
+    // Wake-up call: opening the app is the whole point (the health check runs on open).
+    if (notification.request.content.data?.type === 'wake') return;
     const zoneId = notification.request.content.data?.zoneId;
     if (typeof zoneId === 'string') {
       void reload().then(() => router.push({ pathname: '/zones/[id]', params: { id: zoneId } }));
@@ -203,7 +205,7 @@ export default function RootLayout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              headerStyle: { backgroundColor: colors.surface },
+              headerStyle: { backgroundColor: colors.background },
               headerShadowVisible: false,
               headerTintColor: colors.text,
               headerTitleStyle: { fontFamily: FONTS.semibold },
@@ -214,14 +216,13 @@ export default function RootLayout() {
             <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
             <Stack.Screen name="edit-zone/[id]" />
             <Stack.Screen name="permissions" />
-            <Stack.Screen name="navigation" options={{ headerShown: true }} />
             {/* Reading pages (About, Terms, Privacy, Help…) use the normal top bar. */}
             <Stack.Screen name="about" options={{ headerShown: true }} />
             <Stack.Screen name="help" options={{ headerShown: true }} />
             <Stack.Screen name="licenses" options={{ headerShown: true }} />
             <Stack.Screen name="data" options={{ headerShown: true }} />
             <Stack.Screen name="legal/[doc]" options={{ headerShown: true }} />
-            {/* Sharing: opened by a geonotice://share?z=… link, or "Import" in Shared. */}
+            {/* Sharing: opened by a shared link, or More → "Add a shared zone". */}
             <Stack.Screen name="share" options={{ presentation: 'modal' }} />
             {/* GeoNotice Pro (plans, rewarded ads). */}
             <Stack.Screen name="pro" options={{ presentation: 'modal' }} />

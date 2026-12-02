@@ -15,6 +15,7 @@
  * @module features/share/codec
  * @category Feature: Share
  */
+import { deflateSync, inflateSync } from 'fflate';
 import nacl from 'tweetnacl';
 
 import type { Zone } from '@/data/types';
@@ -45,7 +46,7 @@ export interface SharePayload {
   ver: number; // zone version
   own: string; // owner name
   key: string; // owner public key (base64)
-  at: string; // when the link was made (ISO)
+  at: number; // when the link was made (unix seconds)
   z: SharedZoneContent;
 }
 
@@ -66,7 +67,8 @@ export function zoneToContent(zone: Zone): SharedZoneContent {
     k: zone.kind,
     cm: zone.contentMode,
     no: zone.note,
-    cl: zone.checklist.map((item) => [item.id, item.text]),
+    // Item ids are shortened to 8 characters (enough to tell items of one zone apart).
+    cl: zone.checklist.map((item) => [item.id.slice(0, 8), item.text]),
     t: zone.trigger,
     rp: zone.repeat,
     as: zone.alertStyle,
@@ -78,34 +80,65 @@ export function zoneToContent(zone: Zone): SharedZoneContent {
 // Link ↔ payload
 // ---------------------------------------------------------------------------
 
-/** Builds the link: prefix + base64url(JSON of payload + signature). */
+/** First byte of a format-2 token. */
+const FORMAT_2 = 2;
+
+/**
+ * Builds the link: prefix + token.
+ *
+ * **Token (format 2)** = base64url of `[2][64-byte signature][deflate(JSON)]`.
+ * Compression roughly halves a zone with a note or a list; the signature
+ * (Ed25519, 64 bytes ≈ 86 characters) proves who made the link.
+ */
 export function encodeShareLink(payload: SharePayload, secretKey: Uint8Array): string {
-  const body = JSON.stringify(payload);
-  const signature = nacl.sign.detached(utf8Encode(body), secretKey);
-  const token = toBase64Url(utf8Encode(JSON.stringify({ p: body, s: toBase64(signature) })));
-  return `${SHARE_CONFIG.webPrefix ?? SHARE_CONFIG.linkPrefix}${token}`;
+  const body = utf8Encode(JSON.stringify(payload));
+  const signature = nacl.sign.detached(body, secretKey);
+  const packed = deflateSync(body, { level: 9 });
+  const bytes = new Uint8Array(1 + signature.length + packed.length);
+  bytes[0] = FORMAT_2;
+  bytes.set(signature, 1);
+  bytes.set(packed, 1 + signature.length);
+  return `${shareLinkPrefix()}${toBase64Url(bytes)}`;
+}
+
+/** The start of every link: the web address when set (clickable everywhere), else the app link. */
+export function shareLinkPrefix(): string {
+  return SHARE_CONFIG.webPrefix ?? SHARE_CONFIG.linkPrefix;
 }
 
 /** Finds a GeoNotice link in any text (a pasted message, a deep link) and checks it. */
 export function parseShareText(text: string): ParsedShare {
-  const match = /share\?z=([A-Za-z0-9_-]+)/.exec(text) ?? /[#?&]z=([A-Za-z0-9_-]{40,})/.exec(text);
+  const match =
+    /share\?z=([A-Za-z0-9_-]{40,})/.exec(text) ?? // geonotice://share?z=…
+    /#([A-Za-z0-9_-]{40,})/.exec(text) ?? // https://…/z#…
+    /[?&]z=([A-Za-z0-9_-]{40,})/.exec(text);
   if (!match) return { ok: false, reason: 'not-found' };
   return parseShareToken(match[1]);
 }
 
-/** Checks one token (the part after `z=`). */
+/** Checks one token (the part after `z=` or `#`). Reads format 2 and the first format. */
 export function parseShareToken(token: string): ParsedShare {
-  let wrapper: { p: string; s: string };
+  let body: Uint8Array;
+  let signature: Uint8Array;
   let payload: SharePayload;
   try {
-    wrapper = JSON.parse(utf8Decode(fromBase64Url(token)));
-    payload = JSON.parse(wrapper.p);
+    const bytes = fromBase64Url(token);
+    if (bytes[0] === FORMAT_2) {
+      signature = bytes.slice(1, 65);
+      body = inflateSync(bytes.slice(65));
+    } else {
+      // Format 1 (first test builds): base64url of {"p": json, "s": base64 signature}.
+      const wrapper = JSON.parse(utf8Decode(bytes)) as { p: string; s: string };
+      body = utf8Encode(wrapper.p);
+      signature = fromBase64(wrapper.s);
+    }
+    payload = JSON.parse(utf8Decode(body));
   } catch {
     return { ok: false, reason: 'invalid' };
   }
   if (!isValidPayload(payload)) return { ok: false, reason: 'invalid' };
   try {
-    const valid = nacl.sign.detached.verify(utf8Encode(wrapper.p), fromBase64(wrapper.s), fromBase64(payload.key));
+    const valid = nacl.sign.detached.verify(body, signature, fromBase64(payload.key));
     return valid ? { ok: true, payload } : { ok: false, reason: 'bad-signature' };
   } catch {
     return { ok: false, reason: 'bad-signature' };

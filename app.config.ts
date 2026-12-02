@@ -22,8 +22,16 @@ const ADMOB_APP_ID = {
   ios: 'ca-app-pub-3940256099942544~1458002511',
 };
 
+/**
+ * Web address for shared links (optional, see `src/features/share/README.md`).
+ * Example: `{ host: 'fluxiosystem.com', path: '/geonotice/z' }` → links look like
+ * `https://fluxiosystem.com/geonotice/z#…` and open the app directly (Android
+ * App Links). Must match `SHARE_CONFIG.webPrefix`. Empty host = app links only.
+ */
+const SHARE_WEB = { host: '', path: '/z' };
+
 /** Brand colors used by native parts (splash, notification icon). */
-const BRAND = { graphite: '#0B0C0E', champagne: '#C9A96E' };
+const BRAND = { black: '#000000', white: '#FFFFFF', ink: '#111113' };
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -45,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.fluxiosystem.geonotice',
     adaptiveIcon: {
-      backgroundColor: BRAND.graphite,
+      backgroundColor: BRAND.black,
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -58,6 +66,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'RECEIVE_BOOT_COMPLETED',
     ],
     predictiveBackGestureEnabled: false,
+    // Shared links on your own website open GeoNotice directly (verified App Links).
+    intentFilters: SHARE_WEB.host
+      ? [
+          {
+            action: 'VIEW',
+            autoVerify: true,
+            data: [{ scheme: 'https', host: SHARE_WEB.host, pathPrefix: SHARE_WEB.path }],
+            category: ['BROWSABLE', 'DEFAULT'],
+          },
+        ]
+      : [],
   },
   plugins: [
     'expo-router',
@@ -65,10 +84,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#F5F3EE',
+        backgroundColor: BRAND.white,
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
-        dark: { backgroundColor: BRAND.graphite, image: './assets/images/splash-icon-dark.png' },
+        dark: { backgroundColor: BRAND.black, image: './assets/images/splash-icon-dark.png' },
       },
     ],
     [
@@ -84,7 +103,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-notifications',
       {
-        color: BRAND.champagne,
+        color: BRAND.ink,
         // Sounds bundled into the build, usable by notifications (alarm reminders).
         sounds: ['./assets/sounds/alarm.wav'],
       },

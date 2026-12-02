@@ -27,7 +27,7 @@ export interface ZoneRowProps {
  * One zone in a list (design: "Tvoja mesta"):
  * type icon · name · (shared badge) subtitle · distance · status ("In zone" / "Active" / "Paused") · "⋯".
  *
- * Tap the row → zone details. Tap "⋯" (or long-press the row) → Edit / Delete.
+ * Tap the row → zone details. Long-press → Edit / Delete.
  */
 export function ZoneRow({ zone, position, onPress, showMenu = true }: ZoneRowProps) {
   const t = useT();
@@ -37,15 +37,8 @@ export function ZoneRow({ zone, position, onPress, showMenu = true }: ZoneRowPro
   const distance = position ? distanceMeters(position, zone) : null;
   const isInside = distance !== null && distance <= zone.radius;
 
-  let statusText = t.zoneRow.paused;
-  let statusColor = colors.textTertiary;
-  if (zone.active && isInside) {
-    statusText = t.zoneRow.inZone;
-    statusColor = colors.primary;
-  } else if (zone.active) {
-    statusText = t.zoneRow.active;
-    statusColor = colors.success;
-  }
+  // Only say something when it matters: "In zone" or "Paused". Active is the normal state.
+  const statusText = !zone.active ? t.zoneRow.paused : isInside ? t.zoneRow.inZone : null;
 
   return (
     <View style={styles.wrapper}>
@@ -55,7 +48,7 @@ export function ZoneRow({ zone, position, onPress, showMenu = true }: ZoneRowPro
         onPress={onPress}
         onLongPress={showMenu ? () => openZoneMenu(zone, t) : undefined}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : zone.active ? 1 : 0.65 }]}>
-        <IconTile name={ZONE_KINDS[zone.kind].icon} color={color} size={48} />
+        <IconTile name={ZONE_KINDS[zone.kind].icon} color={color} size={42} />
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="headline" numberOfLines={1}>
             {zone.name}
@@ -70,28 +63,17 @@ export function ZoneRow({ zone, position, onPress, showMenu = true }: ZoneRowPro
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
           {distance !== null ? (
-            <AppText variant="headline" color="primary" style={{ fontSize: 15 }}>
+            <AppText variant="caption" color="textSecondary" style={{ fontWeight: '500' }}>
               {formatDistance(distance)}
             </AppText>
           ) : null}
-          <View style={styles.status}>
-            <View style={[styles.dot, { backgroundColor: statusColor }]} />
-            <AppText variant="caption" color="textSecondary" style={{ fontSize: 12 }}>
+          {statusText ? (
+            <AppText variant="caption" color={isInside && zone.active ? 'primary' : 'textTertiary'} style={{ fontSize: 12 }}>
               {statusText}
             </AppText>
-          </View>
+          ) : null}
         </View>
       </Pressable>
-      {showMenu ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.zones.options}
-          onPress={() => openZoneMenu(zone, t)}
-          hitSlop={8}
-          style={({ pressed }) => [styles.menu, { backgroundColor: pressed ? colors.surfaceMuted : 'transparent' }]}>
-          <Icon name="ellipsis-vertical" size={18} color="textSecondary" />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -103,16 +85,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  menu: {
-    width: 36,
-    height: 44,
-    marginRight: -spacing.sm,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: spacing.lg,
   },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
 });

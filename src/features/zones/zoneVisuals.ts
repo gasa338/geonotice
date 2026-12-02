@@ -12,9 +12,9 @@ import type { Dictionary } from '@/i18n/en';
 
 /** Icon (Ionicons) and color for every zone type. `color: null` = use the accent color. */
 export const ZONE_KINDS: Record<ZoneKind, { icon: IconName; color: string | null }> = {
-  personal: { icon: 'person-outline', color: '#6E6890' },
+  personal: { icon: 'person-outline', color: null },
   shopping: { icon: 'basket-outline', color: null },
-  task: { icon: 'checkbox-outline', color: '#5B7F68' },
+  task: { icon: 'checkbox-outline', color: null },
 };
 
 /** Order of the types in the editor. */

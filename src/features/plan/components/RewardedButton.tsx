@@ -22,7 +22,7 @@ export function RewardedButton({ reward, onRewarded }: { reward: AdReward; onRew
   const [busy, setBusy] = useState(false);
 
   const blocked = summary.adsLeftToday <= 0 || (reward === 'zone' && !summary.canEarnZone);
-  const hint = summary.adsLeftToday <= 0 ? t.plan.noAdsLeft : reward === 'zone' && !summary.canEarnZone ? t.plan.zonesMaxed : t.plan.adsLeft(summary.adsLeftToday);
+  const hint = summary.adsLeftToday <= 0 ? t.plan.noAdsLeft : reward === 'zone' && !summary.canEarnZone ? t.plan.zonesMaxed : `${t.plan.watchAdHint} · ${t.plan.adsLeft(summary.adsLeftToday).toLowerCase()}`;
 
   async function watch() {
     setBusy(true);

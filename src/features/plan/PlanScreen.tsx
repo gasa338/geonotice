@@ -1,8 +1,8 @@
 /**
- * **Your plan** — promo / free / Pro, today's usage, the free extras
- * (rewarded ads) and the way to Pro. In test mode: tools to try every state.
+ * **Your plan** — where you are (Promo · Free · Plus · Pro), what you used,
+ * and the free way to get one more (a short ad the user chooses to watch).
  *
- * Route: `src/app/(tabs)/plan.tsx` (section "plan").
+ * Route: `src/app/(tabs)/plan.tsx` (opened from "More").
  *
  * @module features/plan/PlanScreen
  * @category Feature: Plan
@@ -10,64 +10,57 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { SheetScreen } from '@/components/SheetScreen';
-import { AppText, Button, Card, Icon } from '@/components/ui';
+import { TabPage } from '@/components/TabPage';
+import { AppText, Button } from '@/components/ui';
+import { DEV_TOOLS } from '@/config/devTools';
 import { useT } from '@/i18n/useT';
-import { isInTabBar } from '@/navigation/features';
-import { useAppStore } from '@/store/useAppStore';
 import { radius, spacing, useTheme } from '@/theme';
 
 import { RewardedButton } from './components/RewardedButton';
 import { UsageMeter } from './components/UsageMeter';
 import { usePlanStore, usePlanSummary } from './planStore';
+import { usePlanTexts } from './usePlanTexts';
 
 export default function PlanScreen() {
   const t = useT();
   const { colors } = useTheme();
-  const tabBar = useAppStore((state) => state.settings.tabBar);
   const summary = usePlanSummary();
-  const testEndTrial = usePlanStore((state) => state.testEndTrial);
-  const testSetPro = usePlanStore((state) => state.testSetPro);
-
-  const statusLabel = summary.status === 'pro' ? t.plan.statusPro : summary.status === 'trial' ? t.plan.statusTrial : t.plan.statusFree;
-  const statusText = summary.status === 'pro' ? t.plan.proText : summary.status === 'trial' ? t.plan.trialText : t.plan.freeText;
+  const texts = usePlanTexts();
+  const testEndPromo = usePlanStore((state) => state.testEndPromo);
+  const testSetTier = usePlanStore((state) => state.testSetTier);
 
   return (
-    <SheetScreen backLabel={isInTabBar(tabBar, 'plan') ? undefined : t.more.back} mapHeight={150}>
-      <AppText variant="display">{t.plan.title}</AppText>
-
-      {/* Status */}
-      <View style={[styles.status, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
-        <View style={styles.statusHeader}>
-          <Icon name="diamond-outline" size={20} color="primary" />
-          <AppText variant="overline" color="primary">
-            {statusLabel}
-          </AppText>
-        </View>
-        {summary.status === 'trial' ? <AppText variant="title">{t.plan.trialDays(summary.trialDaysLeft)}</AppText> : null}
-        <AppText variant="body" color="textSecondary">
-          {statusText}
+    <TabPage title={t.plan.title} back>
+      {/* Where you are */}
+      <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <AppText variant="overline" color="primary">
+          {texts.statusName}
         </AppText>
+        {summary.status === 'promo' ? <AppText variant="title">{t.plan.promoDays(summary.promoDaysLeft)}</AppText> : null}
+        <AppText variant="body" color="textSecondary">
+          {texts.statusText}
+        </AppText>
+        <View style={[styles.meters, { borderTopColor: colors.border }]}>
+          <UsageMeter label={t.plan.zones} used={summary.ownZones} max={summary.maxZones} />
+          <UsageMeter label={t.plan.shares} used={summary.sharesToday} max={summary.maxSharesToday} />
+        </View>
       </View>
 
-      {/* Usage */}
-      <Card style={{ gap: spacing.lg }}>
-        <UsageMeter label={t.plan.zones} used={summary.ownZones} max={summary.maxZones} />
-        <UsageMeter label={t.plan.shares} used={summary.sharesToday} max={summary.maxSharesToday} />
-      </Card>
-
-      {/* Free extras (only on the free plan) */}
-      {summary.status === 'free' ? (
+      {/* One more, for free */}
+      {summary.adsAvailable ? (
         <View style={{ gap: spacing.sm }}>
+          <AppText variant="overline" color="textTertiary">
+            {t.plan.orFree}
+          </AppText>
           <RewardedButton reward="zone" />
           <RewardedButton reward="share" />
         </View>
       ) : null}
 
-      {summary.status !== 'pro' ? <Button title={t.plan.seePro} icon="diamond-outline" onPress={() => router.push('/pro')} /> : null}
+      {summary.status !== 'pro' ? <Button title={t.plan.seePlans} onPress={() => router.push('/pro')} /> : null}
 
-      {/* Test tools */}
-      {summary.testMode ? (
+      {/* Test tools (test mode + developer build only) */}
+      {DEV_TOOLS && summary.testMode ? (
         <View style={{ gap: spacing.sm }}>
           <AppText variant="overline" color="warning">
             {t.plan.testTools}
@@ -75,29 +68,25 @@ export default function PlanScreen() {
           <AppText variant="caption" color="textSecondary">
             {t.plan.testMode}
           </AppText>
-          <View style={styles.testRow}>
-            <View style={{ flex: 1 }}>
-              <Button
-                title={summary.trialDaysLeft > 0 ? t.plan.testEndTrial : t.plan.testRestartTrial}
-                size="small"
-                variant="secondary"
-                onPress={() => void testEndTrial(summary.trialDaysLeft > 0)}
-              />
-            </View>
-            {summary.status === 'pro' ? (
-              <View style={{ flex: 1 }}>
-                <Button title={t.plan.testRemovePro} size="small" variant="secondary" onPress={() => void testSetPro(false)} />
-              </View>
+          <View style={styles.tools}>
+            <Button
+              title={summary.promoDaysLeft > 0 ? t.plan.testEndPromo : t.plan.testRestartPromo}
+              size="small"
+              variant="secondary"
+              onPress={() => void testEndPromo(summary.promoDaysLeft > 0)}
+            />
+            {summary.status === 'plus' || summary.status === 'pro' ? (
+              <Button title={t.plan.testRemoveTier} size="small" variant="secondary" onPress={() => void testSetTier(null)} />
             ) : null}
           </View>
         </View>
       ) : null}
-    </SheetScreen>
+    </TabPage>
   );
 }
 
 const styles = StyleSheet.create({
-  status: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.xl, gap: spacing.sm },
-  statusHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  testRow: { flexDirection: 'row', gap: spacing.sm },
+  hero: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: spacing.xl, gap: spacing.sm },
+  meters: { gap: spacing.md, marginTop: spacing.sm, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

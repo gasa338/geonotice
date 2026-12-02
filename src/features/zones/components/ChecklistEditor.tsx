@@ -11,6 +11,8 @@ import { useT } from '@/i18n/useT';
 import { radius, spacing, typography, useTheme } from '@/theme';
 import { newId } from '@/utils/id';
 
+import { ZONE_LIMITS } from '../zoneLimits';
+
 /** Props of {@link ChecklistEditor}. */
 export interface ChecklistEditorProps {
   items: ChecklistItem[];
@@ -36,8 +38,9 @@ export function ChecklistEditor({ items, onChange, look = 'card', readOnlyItems 
   function addItems() {
     const texts = newText
       .split(/[,\n]/)
-      .map((text) => text.trim())
-      .filter((text) => text.length > 0);
+      .map((text) => text.trim().slice(0, ZONE_LIMITS.itemText))
+      .filter((text) => text.length > 0)
+      .slice(0, Math.max(0, ZONE_LIMITS.items - items.length)); // a list holds at most ZONE_LIMITS.items
     if (texts.length > 0) {
       onChange([...items, ...texts.map((text) => ({ id: newId(), text, done: false }))]);
     }
@@ -89,7 +92,7 @@ export function ChecklistEditor({ items, onChange, look = 'card', readOnlyItems 
         </View>
       ))}
 
-      {!readOnlyItems ? (
+      {!readOnlyItems && items.length < ZONE_LIMITS.items ? (
         adding ? (
           <View style={styles.row}>
             <Icon name="add" size={20} color="primary" />
@@ -104,6 +107,7 @@ export function ChecklistEditor({ items, onChange, look = 'card', readOnlyItems 
               }}
               submitBehavior="submit"
               returnKeyType="done"
+              maxLength={ZONE_LIMITS.itemText * 5}
               placeholder={t.zoneEditor.addTaskPlaceholder}
               placeholderTextColor={colors.textTertiary}
               style={[typography.body, styles.input, { color: colors.text }]}

@@ -53,11 +53,12 @@ const EN: Record<LegalDocId, LegalSection[]> = {
       ],
     },
     {
-      title: '5. Promo period, free plan and GeoNotice Pro',
+      title: '5. Promo period, free plan and subscriptions',
       paragraphs: [
-        'After installation all features are unlocked for a promo period (30 days). After it, the free plan has limits on the number of your own zones and on shares per day. Zones you created earlier keep working.',
-        'You can raise a limit for free by choosing to watch a short ad, or remove the limits with a GeoNotice Pro subscription (monthly or yearly).',
+        'After installation a promo period starts, with all features and higher limits. After it, the free plan has limits on the number of your own zones and on shares per day. Zones you created earlier keep working.',
+        'You can raise a limit for free by choosing to watch a short ad, or with a subscription: GeoNotice Plus (higher limits) or GeoNotice Pro (no limits and all features), monthly or yearly. The current limits and what each plan includes are always shown in the app before you choose.',
         'Subscriptions are bought and paid through Google Play (or the App Store). They renew automatically until you cancel them in the store’s subscription settings; cancelling stops the next renewal. Prices are shown in the app before you buy. Refunds follow the store’s rules.',
+        'We may change limits, plans and prices for the future. A change never deletes your zones, and a subscription you already paid keeps its conditions until the end of the paid period.',
       ],
     },
     {
@@ -192,11 +193,12 @@ const SR: Record<LegalDocId, LegalSection[]> = {
       ],
     },
     {
-      title: '5. Promo period, besplatan plan i GeoNotice Pro',
+      title: '5. Promo period, besplatan plan i pretplate',
       paragraphs: [
-        'Posle instalacije sve funkcije su otključane tokom promo perioda (30 dana). Posle toga besplatan plan ima ograničenje broja tvojih zona i deljenja dnevno. Zone koje si ranije napravio nastavljaju da rade.',
-        'Ograničenje možeš besplatno da povećaš tako što izabereš da pogledaš kratku reklamu, ili da ga ukloniš pretplatom GeoNotice Pro (mesečnom ili godišnjom).',
+        'Posle instalacije počinje promo period, sa svim funkcijama i većim ograničenjima. Posle toga besplatan plan ima ograničenje broja tvojih zona i deljenja dnevno. Zone koje si ranije napravio nastavljaju da rade.',
+        'Ograničenje možeš besplatno da povećaš tako što izabereš da pogledaš kratku reklamu, ili pretplatom: GeoNotice Plus (veća ograničenja) ili GeoNotice Pro (bez ograničenja i sve funkcije), mesečno ili godišnje. Trenutna ograničenja i šta svaki plan uključuje uvek su prikazani u aplikaciji pre nego što izabereš.',
         'Pretplate se kupuju i plaćaju preko Google Play-a (ili App Store-a). Automatski se obnavljaju dok ih ne otkažeš u podešavanjima pretplata u prodavnici; otkazivanje zaustavlja sledeće obnavljanje. Cene su prikazane u aplikaciji pre kupovine. Povraćaj novca ide po pravilima prodavnice.',
+        'Ograničenja, planove i cene možemo menjati za ubuduće. Izmena nikad ne briše tvoje zone, a već plaćena pretplata zadržava svoje uslove do kraja plaćenog perioda.',
       ],
     },
     {

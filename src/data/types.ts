@@ -118,16 +118,6 @@ export type Language = 'en' | 'sr';
 /** Light or dark look. `system` follows the phone's setting. */
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-/** Accent colors the user can pick in Settings (see `theme/index.ts → ACCENTS`). */
-export type AccentColor = 'champagne' | 'graphite' | 'sage' | 'bordeaux' | 'navy';
-
-/**
- * Id of one section (feature) of the app.
- * The full list with icons and routes is in `src/navigation/features.ts`.
- */
-export type FeatureId = 'map' | 'zones' | 'shared' | 'plan' | 'settings';
-
-/** App-wide settings saved on the phone. */
 /**
  * How the app watches zones when it is closed (Android):
  * - `reliable` — a small permanent notification keeps GeoNotice awake and the GPS
@@ -137,16 +127,24 @@ export type FeatureId = 'map' | 'zones' | 'shared' | 'plan' | 'settings';
  */
 export type TrackingMode = 'reliable' | 'saver';
 
+/**
+ * How GeoNotice reaches out so Android does not put it to sleep:
+ * - `smart` — only when it seems asleep (no sign of life for a few hours), up to 3 times a day;
+ * - `daily` — the above, plus one quiet "still watching" notification every morning;
+ * - `off` — never.
+ */
+export type CheckInMode = 'smart' | 'daily' | 'off';
+
+/** App-wide settings saved on the phone. */
 export interface AppSettings {
   language: Language;
   themeMode: ThemeMode;
-  accentColor: AccentColor;
-  /** Sections shown in the bottom tab bar, in order. "More" is always added at the end. */
-  tabBar: FeatureId[];
   /** True after the user finished the welcome screen once. */
   onboardingDone: boolean;
   /** Background watching mode (see {@link TrackingMode}). */
   trackingMode: TrackingMode;
   /** Name shown to people you share zones with ("Dragan shared a zone"). Empty = asked on first share. */
   displayName: string;
+  /** Wake-up notifications (see {@link CheckInMode}). */
+  checkIn: CheckInMode;
 }

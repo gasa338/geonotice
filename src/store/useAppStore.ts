@@ -20,29 +20,29 @@
  * @module store/useAppStore
  * @category State
  */
-import { create } from 'zustand';
+import { create } from "zustand";
 
-import { addLogEntry } from '@/data/activityLog';
-import * as settingsStorage from '@/data/settings';
+import { addLogEntry } from "@/data/activityLog";
+import * as settingsStorage from "@/data/settings";
 import type {
-  AccentColor,
   AppSettings,
+  CheckInMode,
   ChecklistItem,
-  FeatureId,
   ID,
   Language,
   ThemeMode,
   TrackingMode,
   Zone,
   ZoneInput,
-} from '@/data/types';
-import * as zonesStorage from '@/data/zones';
-import { getLastPosition } from '@/geo/foregroundWatcher';
-import { refreshGeofences } from '@/geo/geofenceManager';
-import { readGeofenceStatus, type GeofenceStatus } from '@/geo/geoState';
-import { handleGeofenceEvent } from '@/geo/reminderEngine';
-import { applyThemeMode } from '@/theme/applyThemeMode';
-import { distanceMeters } from '@/utils/geo';
+} from "@/data/types";
+import * as zonesStorage from "@/data/zones";
+import { rearmWakeUps } from "@/features/health/healthCheck";
+import { getLastPosition } from "@/geo/foregroundWatcher";
+import { refreshGeofences } from "@/geo/geofenceManager";
+import { readGeofenceStatus, type GeofenceStatus } from "@/geo/geoState";
+import { handleGeofenceEvent } from "@/geo/reminderEngine";
+import { applyThemeMode } from "@/theme/applyThemeMode";
+import { distanceMeters } from "@/utils/geo";
 
 /** Everything the store holds, and every action screens can call. */
 export interface AppState {
@@ -69,14 +69,14 @@ export interface AppState {
   updateChecklist: (zoneId: ID, checklist: ChecklistItem[]) => Promise<void>;
 
   setLanguage: (language: Language) => Promise<void>;
+  /** Device / light / dark look. */
   setThemeMode: (themeMode: ThemeMode) => Promise<void>;
-  setAccentColor: (accentColor: AccentColor) => Promise<void>;
   /** Name shown to people you share zones with. */
   setDisplayName: (displayName: string) => Promise<void>;
   /** Reliable (permanent notification) or battery-saver background watching. */
   setTrackingMode: (trackingMode: TrackingMode) => Promise<void>;
-  /** Saves which sections appear in the bottom tab bar, in order. */
-  setTabBar: (tabBar: FeatureId[]) => Promise<void>;
+  /** Wake-up notifications: when needed / every day / off. */
+  setCheckIn: (checkIn: CheckInMode) => Promise<void>;
   /** Marks the welcome screen as seen. */
   finishOnboarding: () => Promise<void>;
 }
@@ -92,12 +92,15 @@ function sortZones(zones: Zone[]): Zone[] {
  * user leaves and comes back, which feels broken.
  */
 async function fireIfAlreadyInside(zone: Zone): Promise<void> {
-  if (!zone.active || zone.trigger === 'exit') return; // 'enter' or 'both'
+  if (!zone.active || zone.trigger === "exit") return; // 'enter' or 'both'
   const position = getLastPosition();
   if (!position) return;
   if (distanceMeters(position.coords, zone) > zone.radius) return;
-  void addLogEntry('info', `${zone.name}: you are already inside — showing the reminder now.`);
-  await handleGeofenceEvent(zone.id, 'enter', 'saved');
+  void addLogEntry(
+    "info",
+    `${zone.name}: you are already inside — showing the reminder now.`,
+  );
+  await handleGeofenceEvent(zone.id, "enter", "saved");
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -124,14 +127,23 @@ export const useAppStore = create<AppState>((set, get) => {
     syncGeofences: async () => {
       const status = await refreshGeofences();
       set({ geofence: status });
+      // Zones changed → re-plan the wake-up calls (none when nothing is active).
+      void rearmWakeUps().catch(() => undefined);
     },
 
     saveZone: async (input, id) => {
       // A zone you shared gets a new version on every change, so the next
       // "Send update" updates the copies of the people you shared it with.
-      const existing = id ? get().zones.find((candidate) => candidate.id === id) : undefined;
-      const share = existing?.share?.role === 'owner' ? { ...existing.share, version: existing.share.version + 1 } : existing?.share;
-      const zone = id ? await zonesStorage.updateZone(id, { ...input, share }) : await zonesStorage.createZone(input);
+      const existing = id
+        ? get().zones.find((candidate) => candidate.id === id)
+        : undefined;
+      const share =
+        existing?.share?.role === "owner"
+          ? { ...existing.share, version: existing.share.version + 1 }
+          : existing?.share;
+      const zone = id
+        ? await zonesStorage.updateZone(id, { ...input, share })
+        : await zonesStorage.createZone(input);
       await fireIfAlreadyInside(zone);
       await afterZoneChange();
       return zone;
@@ -144,14 +156,22 @@ export const useAppStore = create<AppState>((set, get) => {
 
     setZoneActive: async (id, active) => {
       // Update the screen first so the switch reacts instantly, then save.
-      set({ zones: get().zones.map((zone) => (zone.id === id ? { ...zone, active } : zone)) });
+      set({
+        zones: get().zones.map((zone) =>
+          zone.id === id ? { ...zone, active } : zone,
+        ),
+      });
       const zone = await zonesStorage.updateZone(id, { active });
       if (active) await fireIfAlreadyInside(zone);
       await afterZoneChange();
     },
 
     updateChecklist: async (zoneId, checklist) => {
-      set({ zones: get().zones.map((zone) => (zone.id === zoneId ? { ...zone, checklist } : zone)) });
+      set({
+        zones: get().zones.map((zone) =>
+          zone.id === zoneId ? { ...zone, checklist } : zone,
+        ),
+      });
       await zonesStorage.updateZone(zoneId, { checklist });
     },
 
@@ -164,8 +184,9 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ settings: await settingsStorage.updateSettings({ themeMode }) });
     },
 
-    setAccentColor: async (accentColor) => {
-      set({ settings: await settingsStorage.updateSettings({ accentColor }) });
+    setCheckIn: async (checkIn) => {
+      set({ settings: await settingsStorage.updateSettings({ checkIn }) });
+      await rearmWakeUps();
     },
 
     setDisplayName: async (displayName) => {
@@ -177,12 +198,12 @@ export const useAppStore = create<AppState>((set, get) => {
       await get().syncGeofences(); // starts or stops the background tracker
     },
 
-    setTabBar: async (tabBar) => {
-      set({ settings: await settingsStorage.updateSettings({ tabBar }) });
-    },
-
     finishOnboarding: async () => {
-      set({ settings: await settingsStorage.updateSettings({ onboardingDone: true }) });
+      set({
+        settings: await settingsStorage.updateSettings({
+          onboardingDone: true,
+        }),
+      });
     },
   };
 });

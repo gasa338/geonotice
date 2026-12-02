@@ -150,7 +150,7 @@ export function WebMap({
 
   return (
     <View
-      style={[styles.wrapper, { backgroundColor: isDark ? '#1b2230' : '#eef0f3' }, style]}
+      style={[styles.wrapper, { backgroundColor: isDark ? '#141416' : '#EFEFF1' }, style]}
       pointerEvents={interactive ? 'auto' : 'none'}>
       <BrowserView
         key={html.length + (isDark ? 'd' : 'l') + colors.primary}

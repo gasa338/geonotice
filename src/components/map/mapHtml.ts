@@ -71,7 +71,7 @@ export function buildMapHtml(dark: boolean, colors: MapColors): string {
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>${LEAFLET_CSS}
-html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${dark ? '#1b2230' : '#eef0f3'}; }
+html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${dark ? '#141416' : '#EFEFF1'}; }
 .leaflet-control-attribution { font: 10px -apple-system, Roboto, sans-serif; background: transparent !important; color: ${dark ? '#8b95a7' : '#6b7280'}; }
 .leaflet-control-attribution a { color: inherit; }
 .leaflet-tile-pane { filter: ${tiles.filter}; }

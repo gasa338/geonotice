@@ -2,9 +2,13 @@
  * @module features/health/useHealth
  * @category Feature: Health
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
-import { readHealthState, subscribeHealth, type HealthState } from './healthState';
+import {
+  readHealthState,
+  subscribeHealth,
+  type HealthState,
+} from "./healthState";
 
 /** The saved health state; updates whenever a check saves a new one. `null` while loading. */
 export function useHealth(): HealthState | null {

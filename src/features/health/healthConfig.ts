@@ -11,17 +11,33 @@
 
 export const HEALTH_CONFIG = {
   /** Name of the periodic background check (expo-background-task). */
-  taskName: 'blizu-health-check',
+  taskName: "blizu-health-check",
   /** How often the background check should run, in minutes (Android minimum: 15). The phone may run it later. */
-  checkIntervalMinutes: 60,
+  checkIntervalMinutes: 30,
+
   /**
-   * "Watchdog": every sign of life moves a scheduled notification this many
-   * hours into the future. If the app is put to sleep, nothing moves it any
-   * more and the phone itself shows "GeoNotice may be asleep".
+   * **Wake-up calls.** Every sign of life (background check, GPS position,
+   * zone event, opening the app) moves a set of scheduled notifications into
+   * the future. While GeoNotice runs, they never appear. If the phone puts it
+   * to sleep, nothing moves them any more and the phone itself shows
+   * "Tap to keep your zones watched" — at the hours below, a few days in a row.
+   * Tapping one opens the app, which wakes the watching up again.
    */
-  watchdogHours: 12,
+  wakeUp: {
+    /** No sign of life for this many hours → the first wake-up call can appear. */
+    silentHours: 4,
+    /** Local hours when a wake-up call may appear (at most this many a day). */
+    hours: [9, 13, 18],
+    /** For how many days in a row. */
+    days: 3,
+    /** Hour of the optional daily "still watching" notification (setting "Every day"). */
+    dailyHour: 9,
+    /** Minute of the daily notification. */
+    dailyMinute: 0,
+  },
+
   /** No sign of life for this long = the app was asleep (shown when the app opens). */
-  sleepGapHours: 12,
+  sleepGapHours: 6,
   /** The same problem is announced by a notification at most once per this many hours. */
   repeatProblemNoticeHours: 24,
   /**
@@ -31,4 +47,17 @@ export const HEALTH_CONFIG = {
   lateCatchWindowMs: 60 * 1000,
   /** How many late catches are remembered. */
   maxLateCatches: 10,
+  /** Phone brands that stop background apps unless "Autostart" is allowed. */
+  strictBrands: [
+    "xiaomi",
+    "redmi",
+    "poco",
+    "huawei",
+    "honor",
+    "oppo",
+    "vivo",
+    "oneplus",
+    "realme",
+    "samsung",
+  ],
 } as const;

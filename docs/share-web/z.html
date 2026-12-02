@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  GeoNotice — page for shared links when the app is NOT installed.
+  Upload as https://<your site>/z (see src/features/share/README.md).
+  If GeoNotice is installed, Android opens the app directly and this page is never shown.
+  The zone is after "#": browsers never send it to the server. The page reads only the
+  zone name, in the browser, to show what was shared.
+-->
+<html lang="sr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>GeoNotice — podeljena zona</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#FFFFFF; --ink:#111113; --muted:#5F6168; --gold:#111113; --card:#fff; --line:#E4E4E7; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#000000; --ink:#F5F5F7; --muted:#A1A1AA; --gold:#F5F5F7; --card:#000000; --line:#2A2A2E; } }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+           font: 16px/1.5 -apple-system, "Segoe UI", Roboto, Inter, sans-serif; padding:24px; }
+    main { width:100%; max-width:420px; text-align:center; }
+    .mark { width:56px; height:56px; border:2px solid var(--gold); border-radius:50%; margin:0 auto 24px; display:grid; place-items:center; }
+    .mark::after { content:""; width:14px; height:14px; border-radius:50%; background:var(--gold); }
+    h1 { font: 600 30px/1.2 Georgia, "Times New Roman", serif; margin:0 0 8px; }
+    p { color:var(--muted); margin:0 0 28px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px; margin:0 0 28px; }
+    .zone { font-weight:600; font-size:18px; color:var(--ink); }
+    a.button { display:block; padding:16px; border-radius:14px; background:var(--gold); color:var(--bg); text-decoration:none; font-weight:600; margin-bottom:12px; }
+    a.quiet { color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true"></div>
+    <h1>GeoNotice</h1>
+    <p id="lead">Neko je sa tobom podelio zonu.</p>
+    <div class="card" id="card" hidden><div class="zone" id="zone"></div><div id="from"></div></div>
+    <a class="button" id="open" href="#">Otvori u aplikaciji GeoNotice</a>
+    <a class="button" href="https://play.google.com/store/apps/details?id=com.fluxiosystem.geonotice">Preuzmi GeoNotice</a>
+    <a class="quiet" href="https://play.google.com/store/apps/details?id=com.fluxiosystem.geonotice">Posle instalacije ponovo dodirni link.</a>
+  </main>
+  <script>
+    // Token = base64url([2][64-byte signature][deflate-raw(JSON)])
+    const token = location.hash.slice(1);
+    document.getElementById('open').href = 'geonotice://share?z=' + token;
+    (async () => {
+      try {
+        const bin = atob(token.replace(/-/g, '+').replace(/_/g, '/'));
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        if (bytes[0] !== 2) return;
+        const stream = new Blob([bytes.slice(65)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        const data = JSON.parse(await new Response(stream).text());
+        document.getElementById('zone').textContent = data.z.n;
+        document.getElementById('from').textContent = 'od: ' + data.own;
+        document.getElementById('card').hidden = false;
+      } catch (e) { /* show the page without the zone name */ }
+    })();
+  </script>
+</body>
+</html>

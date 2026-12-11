@@ -14,7 +14,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 
 /** EAS project id — from `eas init` (empty = not linked yet). */
-const EAS_PROJECT_ID = '';
+const EAS_PROJECT_ID = '0ec6fcc8-9c40-4a6e-bbc5-525b3410aec9';
 
 /** AdMob app ids (test ids until you create the app in AdMob). */
 const ADMOB_APP_ID = {
